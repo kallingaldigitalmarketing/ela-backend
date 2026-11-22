@@ -11,6 +11,9 @@ import { PrismaClient } from "@prisma/client";
 import ExcelJS from "exceljs";
 
 const BASE = process.env.E2E_BASE || "http://localhost:3000";
+/** Port of the stand-in WhatsApp/AI/Razorpay/Cashfree server; the app is started pointing at it. */
+const STUB_PORT = Number(process.env.E2E_STUB_PORT || 4010);
+const STUB = `http://127.0.0.1:${STUB_PORT}`;
 const LOG = process.env.SERVER_LOG || path.join(process.cwd(), ".next", "e2e-server.log");
 
 // ---- read a few secrets from .env (no dotenv dependency) ----
@@ -229,6 +232,8 @@ const cf = {
   versions: new Set<string>(),
   next: 1,
   refundMode: "SUCCESS" as "SUCCESS" | "PENDING",
+  /** Refuse the next order creation with this error (once). */
+  rejectNext: null as null | { status: number; message: string; code: string },
 };
 const cfPublic = (o: CfOrder) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== "payments"));
 /** The customer pays (or fails to pay) on Cashfree's page. */
@@ -265,7 +270,7 @@ function fakeAiAnswer(body: AiCall["body"]): string {
 const WA_APP_SECRET = process.env.E2E_WA_APP_SECRET || "e2e-app-secret";
 const WA_VERIFY_TOKEN = process.env.E2E_WA_VERIFY_TOKEN || "e2e-verify";
 
-function startFakeWhatsApp(port = 4010): Promise<http.Server> {
+function startFakeWhatsApp(port = STUB_PORT): Promise<http.Server> {
   const server = http.createServer((req, res) => {
     let raw = "";
     req.on("data", (c) => (raw += c));
@@ -288,6 +293,11 @@ function startFakeWhatsApp(port = 4010): Promise<http.Server> {
         if (!m) return send(404, { message: "not found" });
         const [, id, sub] = m;
         if (req.method === "POST" && !id) {
+          if (cf.rejectNext) {
+            const r = cf.rejectNext;
+            cf.rejectNext = null;
+            return send(r.status, { message: r.message, code: r.code, type: "invalid_request_error" });
+          }
           const b = body as unknown as CfOrder;
           if (cf.orders.has(b.order_id)) return send(409, { message: "order with same id is already present", code: "order_already_exists", type: "invalid_request_error" });
           const o: CfOrder = { ...b, cf_order_id: String(cf.next++), order_status: "ACTIVE", payment_session_id: `session_${b.order_id}_${crypto.randomBytes(4).toString("hex")}`, payments: [] };
@@ -341,7 +351,7 @@ function startFakeWhatsApp(port = 4010): Promise<http.Server> {
       // Graph API reads: templates (paged) and the number's health.
       if (req.method === "GET" && /\/message_templates/.test(req.url || "")) {
         const second = (req.url || "").includes("after=PAGE2");
-        const base = `http://127.0.0.1:4010${(req.url || "").split("?")[0]}`;
+        const base = `${STUB}${(req.url || "").split("?")[0]}`;
         return send(200, second ? { data: WA_TEMPLATES.slice(2) } : { data: WA_TEMPLATES.slice(0, 2), paging: { cursors: { after: "PAGE2" }, next: `${base}?after=PAGE2&limit=100` } });
       }
       if (req.method === "GET" && /\/100200300\?fields=/.test(req.url || "")) {
@@ -914,6 +924,30 @@ async function main() {
     "label shows no order status",
   );
 
+  // Share: a secret link opens the label or invoice without logging in — only that order's.
+  const shareOf = (html: string) => new URL((html.match(/data-share-url="([^"]+)"/)?.[1] ?? "http://x/").replace(/&amp;/g, "&"));
+  const pathOf = (u: URL) => u.pathname + u.search;
+  // Refused links show the not-found page (status 200 once the loading screen has streamed) and none of the document.
+  const refused = async (p: string) => {
+    const r = await new Client().fetch(p);
+    const h = await r.text();
+    return (r.status === 404 || h.includes("This page has wandered off")) && !/Billed to|label-order-id|confidential/.test(h);
+  };
+  const labelShare = shareOf(labelHtml);
+  ok(labelShare.pathname === `/s/label/${dbOrderId}` && labelShare.searchParams.get("k")?.length === 32, "the label has a Share button with a secret link");
+  const sharedLabel = await new Client().fetch(pathOf(labelShare));
+  ok(sharedLabel.status === 200 && (await sharedLabel.text()).includes(dbOrderId.slice(-6).toUpperCase()), "anyone with the label link opens it without logging in");
+  const wrongKey = new URL(labelShare);
+  wrongKey.searchParams.set("k", "x".repeat(32));
+  ok(await refused(pathOf(wrongKey)), "a wrong key shows nothing");
+  ok(await refused(`/s/invoice/${dbOrderId}${labelShare.search}`), "a label link can't be turned into an invoice link");
+  const invShare = shareOf(await (await customer.fetch(`/orders/${dbOrderId}/invoice`)).text());
+  ok(invShare.pathname === `/s/invoice/${dbOrderId}`, "the invoice has a Share button too");
+  const sharedInv = await new Client().fetch(pathOf(invShare));
+  const sharedInvHtml = await sharedInv.text();
+  ok(sharedInv.status === 200 && sharedInvHtml.includes("Billed to") && !sharedInvHtml.includes("Back to orders"), "the shared invoice opens without logging in (no app links)");
+  ok(await refused(`/s/invoice/${cod.order.id}${invShare.search}`), "…and can't be edited to open another order");
+
   // ---------- QR scan moves the order to its next step (#38) ----------
   section("QR scan advances the order");
   const scanAdv = (code: string, c: Client = kitchen) =>
@@ -1275,6 +1309,16 @@ async function main() {
 
   const pdfView = await admin.fetch("/admin/reports/analytics");
   ok(pdfView.status === 200, "PDF/print report view renders (analytics)");
+  const repShare = shareOf(await pdfView.text());
+  const repExpires = Number(repShare.searchParams.get("e")) * 1000 - Date.now();
+  ok(repShare.pathname === "/s/report/analytics" && repExpires > 6.9 * 86_400_000 && repExpires < 7.1 * 86_400_000, "a report has a Share button whose link expires after 7 days");
+  const sharedRep = await new Client().fetch(pathOf(repShare));
+  const sharedRepHtml = await sharedRep.text();
+  ok(sharedRep.status === 200 && !sharedRepHtml.includes("Back to admin") && sharedRepHtml.includes(pathOf(repShare).replace(/&/g, "&amp;")), "anyone with the report link views it without logging in — and re-sharing passes on the same link");
+  const longer = new URL(repShare);
+  longer.searchParams.set("e", String(Number(repShare.searchParams.get("e")) + 86_400));
+  ok(await refused(pathOf(longer)), "the expiry can't be pushed back by editing the link");
+  ok(await refused(`/s/report/orders${repShare.search}`), "…nor the link used for another report");
 
   // Subscription charges must surface in Accounts as "Subscription".
   const accWithSubs = await (await admin.fetch("/api/admin/accounts")).json();
@@ -1751,7 +1795,7 @@ async function main() {
   ok((await kitchen.fetch("/api/admin/ai", { method: "PATCH", body: JSON.stringify({ provider: "OPENAI" }) })).status === 403, "only admins configure the AI → 403");
   const setAi = await admin.fetch("/api/admin/ai", {
     method: "PATCH",
-    body: JSON.stringify({ provider: "OPENAI", openaiKey: aiKey, openaiModel: "gpt-4o-mini", openaiBaseUrl: "http://127.0.0.1:4010/v1", instructions: "Mention that Friday is fish day." }),
+    body: JSON.stringify({ provider: "OPENAI", openaiKey: aiKey, openaiModel: "gpt-4o-mini", openaiBaseUrl: `${STUB}/v1`, instructions: "Mention that Friday is fish day." }),
   });
   const setAiJ = await setAi.json();
   ok(setAi.status === 200 && setAiJ.provider === "OPENAI" && setAiJ.keySource === "admin", "admin selects OpenAI and saves the key");
@@ -1856,7 +1900,7 @@ async function main() {
   ok(!!holding && /team/i.test(holding.body) && !holding.body.startsWith("Thanks! (AI)"), "…with a safe holding reply instead of the model's answer");
 
   // Ollama works the same way.
-  await admin.fetch("/api/admin/ai", { method: "PATCH", body: JSON.stringify({ provider: "OLLAMA", ollamaUrl: "http://127.0.0.1:4010", ollamaModel: "llama3.1" }) });
+  await admin.fetch("/api/admin/ai", { method: "PATCH", body: JSON.stringify({ provider: "OLLAMA", ollamaUrl: STUB, ollamaModel: "llama3.1" }) });
   await convAction(conv!.id, "handback");
   ai.calls.length = 0;
   await inbound(custPhone, "Do you deliver to Kowdiar?");
@@ -2044,6 +2088,15 @@ async function main() {
         body: JSON.stringify({ items: [{ id: cfDish.id, qty }], name: "E2E Customer", phone: "+91" + phone, deliveryLocationId: locationId, ...sched, paymentMethod: method }),
       })
     ).json()) as { order: { id: string; total: number; status: string; paymentMethod: string; codBalanceDue: number }; gateway: string; paymentMethod: string; cashfree: { paymentSessionId: string; mode: string; orderId: string } };
+  // Cashfree refusing to create a payment: short message for the customer, the real reason for the admin.
+  cf.rejectNext = { status: 400, message: "order_meta.return_url : url is not valid", code: "order_meta.return_url_invalid" };
+  const cfRefused = await customer.fetch("/api/orders", {
+    method: "POST",
+    body: JSON.stringify({ items: [{ id: cfDish.id, qty: 1 }], name: "E2E Customer", phone: "+91" + phone, deliveryLocationId: locationId, ...sched, paymentMethod: "online" }),
+  });
+  ok(cfRefused.status === 500 && (await cfRefused.json()).error === "Could not start payment. Try again.", "if Cashfree refuses to create a payment, the customer gets a short message");
+  const refusedAudit = await (await admin.fetch("/api/admin/audit?action=payment.start_failed&limit=5")).json();
+  ok(refusedAudit.total > 0 && JSON.stringify(refusedAudit).includes("order_meta.return_url : url is not valid"), "…and Cashfree's own reason is shown in Admin → Audit");
   const cfOne = await placeOnline(2);
   ok(cfOne.gateway === "cashfree" && !!cfOne.cashfree?.paymentSessionId && cfOne.cashfree.mode === "sandbox", "online checkout opens a Cashfree payment session");
   const cfo1 = cf.orders.get(cfOne.cashfree.orderId);

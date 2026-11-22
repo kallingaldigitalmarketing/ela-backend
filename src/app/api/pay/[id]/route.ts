@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { audit } from "@/lib/audit";
 import { activeGateway, AlreadyPaidError, onlineAmountDue, paymentBlocker, reconcilePayment, startOnlinePayment, validPayToken } from "@/lib/payments";
 
 export const runtime = "nodejs";
@@ -38,6 +39,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
     // eslint-disable-next-line no-console
     console.error(`[pay] could not start ${gateway} payment:`, id, e);
+    const reason = String((e as Error)?.message || e).slice(0, 500);
+    // The gateway's own reason, readable in Admin → Audit.
+    await audit({
+      actor: { type: "customer", label: order.customerPhone },
+      action: "payment.start_failed",
+      entityType: "order",
+      entityId: order.id,
+      summary: `Couldn't start ${gateway} payment: ${reason.slice(0, 200)}`,
+      metadata: { gateway, reason, status: (e as { status?: number })?.status ?? null, code: (e as { code?: string })?.code ?? null, via: "pay-link" },
+      req,
+    });
     return NextResponse.json({ error: "Could not open the payment page. Please try again." }, { status: 502 });
   }
 }

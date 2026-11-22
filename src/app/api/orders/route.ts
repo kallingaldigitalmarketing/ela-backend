@@ -264,6 +264,16 @@ export async function POST(req: Request) {
     }
     // eslint-disable-next-line no-console
     console.error(`[${gateway}] create payment failed:`, msg);
+    // The gateway's own reason, readable in Admin → Audit (customers only see a short message).
+    await audit({
+      actor: actorFrom(s),
+      action: "payment.start_failed",
+      entityType: "order",
+      entityId: created.id,
+      summary: `Couldn't start ${gateway} payment: ${msg.slice(0, 200)}`,
+      metadata: { gateway, reason: msg.slice(0, 500), status: (e as { status?: number })?.status ?? null, code: (e as { code?: string })?.code ?? null },
+      req,
+    });
     return NextResponse.json(
       { error: authError ? "Payment gateway auth failed." : "Could not start payment. Try again." },
       { status: authError ? 401 : 500 },
