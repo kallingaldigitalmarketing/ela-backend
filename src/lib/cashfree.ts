@@ -171,3 +171,6 @@ export function verifyCashfreeWebhook(rawBody: string, signature: string | null,
   const b = Buffer.from(signature.trim());
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
+
+/** A raw call to Cashfree's PG API, for features kept in their own module (memberships). */
+export const cashfreeApi = call;

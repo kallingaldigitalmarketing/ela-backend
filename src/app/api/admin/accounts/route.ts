@@ -101,7 +101,7 @@ export async function GET(req: Request) {
         customerName: c.subscription.customer.name ?? "Member",
         customerPhone: c.subscription.customer.phone,
         total: c.amount,
-        paymentMethod: "razorpay",
+        paymentMethod: c.cashfreePaymentId ? "cashfree" : "razorpay",
         paymentStatus: "PAID",
         paymentType: "Subscription",
         items: `${c.subscription.plan.name} membership`,

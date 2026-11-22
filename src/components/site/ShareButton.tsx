@@ -52,7 +52,8 @@ export function ShareButton({ url, title, text }: { url: string; title: string; 
         <Share2 className="h-4 w-4" /> Share
       </button>
       {open && (
-        <div className="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-border bg-white p-1.5 shadow-elegant">
+        // On phones the buttons wrap to the left edge, so the menu opens rightwards there.
+        <div className="absolute left-0 z-20 mt-2 w-56 rounded-xl border border-border bg-white p-1.5 shadow-elegant sm:left-auto sm:right-0">
           <a href={`https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`} target="_blank" rel="noreferrer" className={item} onClick={() => setOpen(false)}>
             <WhatsAppGlyph className="h-4 w-4 text-[#25D366]" /> WhatsApp
           </a>

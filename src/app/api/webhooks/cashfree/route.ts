@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { cashfreeConfigured, verifyCashfreeWebhook } from "@/lib/cashfree";
 import { applyRefundUpdate, orderIdFromCashfree, settleOrderPayment } from "@/lib/payments";
+import { syncCashfreeMembership } from "@/lib/cashfree-memberships";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,9 +33,24 @@ export async function POST(req: Request) {
     console.error("[Cashfree webhook] Cashfree keys are not set — refusing unverifiable events.");
     return NextResponse.json({ error: "Webhook not configured" }, { status: 503 });
   }
-  if (!verifyCashfreeWebhook(raw, req.headers.get("x-webhook-signature"), req.headers.get("x-webhook-timestamp"))) {
-    return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
+  const verified = verifyCashfreeWebhook(raw, req.headers.get("x-webhook-signature"), req.headers.get("x-webhook-timestamp"));
+
+  // Membership (AutoPay) events only tell us *which* membership changed; it is
+  // then re-read from Cashfree's API, so even an event we can't verify (their
+  // docs don't name the signing key for these) can't change anything by itself.
+  const cfSubscriptionId = subscriptionIdOf(raw);
+  if (cfSubscriptionId) {
+    const sub = await prisma.subscription.findUnique({ where: { cashfreeSubscriptionId: cfSubscriptionId }, select: { id: true } });
+    if (sub) {
+      await syncCashfreeMembership(sub.id, { type: "system", label: "cashfree-webhook" }).catch((e) => {
+        // eslint-disable-next-line no-console
+        console.error("[Cashfree webhook] membership sync failed:", cfSubscriptionId, (e as Error).message);
+      });
+    }
+    return verified ? NextResponse.json({ ok: true, membership: !!sub }) : NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   }
+
+  if (!verified) return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
 
   let event: Payload;
   try {
@@ -81,5 +97,24 @@ export async function POST(req: Request) {
     }
     default:
       return NextResponse.json({ ok: true, ignored: type });
+  }
+}
+
+/** The subscription a SUBSCRIPTION_* event is about (its id as we sent it to Cashfree). */
+function subscriptionIdOf(raw: string): string | null {
+  try {
+    const e = JSON.parse(raw) as {
+      type?: string;
+      data?: {
+        subscription_id?: string;
+        subscription_details?: { subscription_id?: string };
+        subscription_status_webhook?: { subscription_details?: { subscription_id?: string } };
+      };
+    };
+    if (!e.type?.startsWith("SUBSCRIPTION_")) return null;
+    const id = e.data?.subscription_id || e.data?.subscription_details?.subscription_id || e.data?.subscription_status_webhook?.subscription_details?.subscription_id;
+    return typeof id === "string" && id ? id : null;
+  } catch {
+    return null;
   }
 }

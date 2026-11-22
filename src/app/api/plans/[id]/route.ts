@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { razorpay } from "@/lib/razorpay";
 import { razorpayPeriod } from "@/lib/membership";
+import { activeGateway, gatewayAvailability } from "@/lib/payments";
 import { audit, actorFrom } from "@/lib/audit";
 
 export const runtime = "nodejs";
@@ -49,7 +50,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     after.interval !== before.interval ||
     after.intervalCount !== before.intervalCount;
 
-  if (needsNewRzpPlan) {
+  if (needsNewRzpPlan && gatewayAvailability().razorpay.configured) {
+    const billing = await activeGateway();
     try {
       const rp = await razorpay().plans.create({
         period: razorpayPeriod(after.interval),
@@ -59,7 +61,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       razorpayPlanId = rp.id;
     } catch (e) {
       const msg = String((e as { error?: { description?: string } })?.error?.description || e);
-      warning = `Saved, but the Razorpay plan could not be updated: ${msg}`;
+      if (billing === "razorpay") warning = `Saved, but the Razorpay plan could not be updated: ${msg}`;
       // eslint-disable-next-line no-console
       console.error("[Razorpay] plan update failed:", msg);
     }

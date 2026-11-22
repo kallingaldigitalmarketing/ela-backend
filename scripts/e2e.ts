@@ -224,10 +224,27 @@ type CfOrder = {
   payment_session_id: string;
   payments: { cf_payment_id: number; payment_status: string; payment_amount: number }[];
 };
+type CfPlan = { plan_id: string; plan_name: string; plan_type: string; plan_recurring_amount: number; plan_max_amount: number; plan_intervals: number; plan_interval_type: string; plan_status?: string };
+type CfSubPayment = { payment_id: string; cf_payment_id: number; payment_type: "AUTH" | "CHARGE"; payment_status: string; payment_amount: number; payment_initiated_date: string };
+type CfSub = {
+  subscription_id: string;
+  cf_subscription_id: string;
+  subscription_status: string;
+  subscription_session_id: string;
+  customer_details: { customer_name?: string; customer_email?: string; customer_phone?: string };
+  plan_details: { plan_id: string };
+  authorization_details: { authorization_amount: number; authorization_amount_refund?: boolean; payment_methods?: string[] };
+  subscription_meta?: { return_url?: string; notification_channel?: string[] };
+  subscription_first_charge_time?: string;
+  payments: CfSubPayment[];
+  manage: string[];
+};
 const CF_APP = "e2e-cf-app";
 const CF_SECRET = process.env.E2E_CASHFREE_SECRET || "e2e-cf-secret";
 const cf = {
   orders: new Map<string, CfOrder>(),
+  plans: new Map<string, CfPlan>(),
+  subs: new Map<string, CfSub>(),
   refunds: [] as { orderId: string; refund_id?: string; refund_amount?: number; refund_status: string }[],
   versions: new Set<string>(),
   next: 1,
@@ -244,6 +261,22 @@ function cfPay(cfOrderId: string, status = "SUCCESS", amount?: number) {
   if (status === "SUCCESS") o.order_status = "PAID";
   return o.payments[0];
 }
+/** The customer approves AutoPay on Cashfree; the approval takes the authorisation amount (the plan price). */
+function cfSubApprove(subId: string) {
+  const s = cf.subs.get(subId);
+  if (!s) throw new Error(`no Cashfree subscription ${subId}`);
+  s.subscription_status = "ACTIVE";
+  s.payments.push({ payment_id: `auth-${subId}`, cf_payment_id: 770000 + cf.next++, payment_type: "AUTH", payment_status: "SUCCESS", payment_amount: s.authorization_details.authorization_amount, payment_initiated_date: new Date().toISOString() });
+}
+/** Cashfree's own periodic debit. */
+function cfSubCharge(subId: string, status = "SUCCESS") {
+  const s = cf.subs.get(subId);
+  if (!s) throw new Error(`no Cashfree subscription ${subId}`);
+  const p: CfSubPayment = { payment_id: `chg-${cf.next}`, cf_payment_id: 770000 + cf.next++, payment_type: "CHARGE", payment_status: status, payment_amount: cf.plans.get(s.plan_details.plan_id)?.plan_recurring_amount ?? 0, payment_initiated_date: new Date().toISOString() };
+  s.payments.push(p);
+  return p;
+}
+const cfSubPublic = (s: CfSub) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== "payments" && k !== "manage"));
 /** Signs a webhook body the way Cashfree does: base64 HMAC-SHA256 of timestamp + body. */
 function cfSign(ts: string, raw: string) {
   return crypto.createHmac("sha256", CF_SECRET).update(ts + raw).digest("base64");
@@ -288,6 +321,46 @@ function startFakeWhatsApp(port = STUB_PORT): Promise<http.Server> {
         cf.versions.add(String(req.headers["x-api-version"] || ""));
         if (req.headers["x-client-id"] !== CF_APP || req.headers["x-client-secret"] !== CF_SECRET) {
           return send(401, { message: "authentication Failed", code: "request_failed", type: "authentication_error" });
+        }
+        // Subscriptions (memberships on AutoPay).
+        const planM = req.url.match(/^\/pg\/plans(?:\/([^/?]+))?/);
+        if (planM) {
+          const pid = planM[1] ? decodeURIComponent(planM[1]) : "";
+          if (req.method === "POST" && !pid) {
+            const b = body as unknown as CfPlan;
+            if (cf.plans.has(b.plan_id)) return send(409, { message: "plan with same id already exists", code: "plan_already_exists", type: "invalid_request_error" });
+            cf.plans.set(b.plan_id, { ...b, plan_status: "ACTIVE" });
+            return send(200, cf.plans.get(b.plan_id));
+          }
+          const plan = cf.plans.get(pid);
+          return plan ? send(200, plan) : send(404, { message: "plan not found", code: "plan_not_found", type: "invalid_request_error" });
+        }
+        const subM = req.url.match(/^\/pg\/subscriptions(?:\/([^/?]+))?(?:\/(payments|manage))?/);
+        if (subM) {
+          const sid = subM[1] ? decodeURIComponent(subM[1]) : "";
+          if (req.method === "POST" && !sid) {
+            if (cf.rejectNext) {
+              const r = cf.rejectNext;
+              cf.rejectNext = null;
+              return send(r.status, { message: r.message, code: r.code, type: "invalid_request_error" });
+            }
+            const b = body as unknown as CfSub;
+            if (!cf.plans.has(b.plan_details?.plan_id)) return send(400, { message: "plan_details.plan_id : plan not found", code: "plan_not_found", type: "invalid_request_error" });
+            if (cf.subs.has(b.subscription_id)) return send(409, { message: "subscription with same id already exists", code: "subscription_already_exists", type: "invalid_request_error" });
+            const sub: CfSub = { ...b, cf_subscription_id: String(cf.next++), subscription_status: "INITIALIZED", subscription_session_id: `subs_session_${b.subscription_id}`, payments: [], manage: [] };
+            cf.subs.set(b.subscription_id, sub);
+            return send(200, cfSubPublic(sub));
+          }
+          const sub = cf.subs.get(sid);
+          if (!sub) return send(404, { message: "subscription not found", code: "subscription_not_found", type: "invalid_request_error" });
+          if (subM[2] === "payments") return send(200, sub.payments);
+          if (subM[2] === "manage" && req.method === "POST") {
+            const action = String((body as { action?: string }).action || "");
+            sub.manage.push(action);
+            if (action === "CANCEL") sub.subscription_status = "CANCELLED";
+            return send(200, cfSubPublic(sub));
+          }
+          return send(200, cfSubPublic(sub));
         }
         const m = req.url.match(/^\/pg\/orders(?:\/([^/?]+))?(?:\/(payments|refunds))?/);
         if (!m) return send(404, { message: "not found" });
@@ -2266,6 +2339,93 @@ async function main() {
   cfPay(cfPend.cashfree.orderId, "PENDING");
   const cfPendV = await cfVerify(cfPend.order.id);
   ok(cfPendV.paid === false && cfPendV.status === "PENDING" && (cfPendV as { pending?: boolean }).pending === true, "a Cashfree payment still going through is reported as pending, not 'not placed'");
+  await admin.fetch("/api/admin/settings", { method: "PATCH", body: JSON.stringify({ paymentGateway: "RAZORPAY" }) });
+
+  // ---------- Memberships on Cashfree AutoPay ----------
+  section("Memberships on Cashfree AutoPay: sign-up, renewals, cancellation");
+  await admin.fetch("/api/admin/settings", { method: "PATCH", body: JSON.stringify({ paymentGateway: "CASHFREE" }) });
+  const cfPlanRes = await admin.fetch("/api/plans", { method: "POST", body: JSON.stringify({ name: "E2E AutoPay", price: 299, interval: "MONTHLY", discountPercent: 15, freeDelivery: true }) });
+  const cfPlanJson = (await cfPlanRes.json()) as { plan: { id: string }; warning: string | null };
+  ok(cfPlanRes.status === 201 && !cfPlanJson.warning, "a new plan needs no Razorpay set-up while Cashfree bills memberships");
+  ok((await (await admin.fetch("/api/plans?all=1")).json()).billing === "cashfree", "the Memberships screen says memberships are billed on Cashfree");
+
+  const mPhone = "7" + String(Date.now()).slice(-9);
+  await new Client().fetch("/api/auth/otp/request", { method: "POST", body: JSON.stringify({ phone: mPhone, mode: "signup" }) });
+  const member = new Client();
+  await member.fetch("/api/auth/otp/verify", { method: "POST", body: JSON.stringify({ phone: mPhone, code: await readOtp("91" + mPhone), name: "Asha Member" }) });
+  type MemberSub = { id: string; status: string; currentEnd: string | null; charges: unknown[]; cashfreeSubscriptionId: string | null };
+  const memberSub = async (id: string) => ((await (await member.fetch("/api/subscriptions")).json()).subscriptions as MemberSub[]).find((x) => x.id === id)!;
+  const benefits = async () => (await (await member.fetch("/api/auth/me")).json()).membership as { active: boolean; discountPercent: number; freeDelivery: boolean; renewsAt: string | null };
+
+  const join = await member.fetch("/api/subscriptions", { method: "POST", body: JSON.stringify({ planId: cfPlanJson.plan.id }) });
+  const joinJson = (await join.json()) as { gateway: string; cashfree: { sessionId: string; mode: string }; subscription: MemberSub };
+  ok(join.status === 200 && joinJson.gateway === "cashfree" && !!joinJson.cashfree?.sessionId && joinJson.cashfree.mode === "sandbox", "signing up opens Cashfree's AutoPay approval");
+  const cfSubId = joinJson.subscription.cashfreeSubscriptionId!;
+  const cfs = cf.subs.get(cfSubId)!;
+  const cfp = cf.plans.get(cfs.plan_details.plan_id)!;
+  ok(cfp.plan_type === "PERIODIC" && cfp.plan_recurring_amount === 299 && cfp.plan_interval_type === "MONTH" && cfp.plan_intervals === 1, "Cashfree gets a monthly ₹299 plan that it debits by itself");
+  ok(cfs.authorization_details.authorization_amount === 299 && cfs.authorization_details.authorization_amount_refund === false, "approving AutoPay pays the first month (₹299, kept)");
+  const firstDebitIn = new Date(cfs.subscription_first_charge_time!).getTime() - Date.now();
+  ok(firstDebitIn > 27 * 86_400_000 && firstDebitIn < 32 * 86_400_000, "Cashfree's own debits start a month later");
+  ok(cfs.customer_details.customer_phone === mPhone && JSON.stringify(cfs.subscription_meta?.notification_channel) === '["SMS"]', "Cashfree gets the customer's number and notifies by SMS");
+  const cfReturn = new URL(cfs.subscription_meta!.return_url!);
+  ok(cfReturn.pathname === "/api/subscriptions/cashfree/return" && cfReturn.searchParams.get("s") === joinJson.subscription.id, "Cashfree brings the customer back to the site");
+
+  const early = await new Client().fetch(cfReturn.pathname + cfReturn.search);
+  ok(early.status === 303 && (early.headers.get("location") || "").includes("autopay=pending") && (await benefits()).active === false, "back before approving: 'confirming', and no benefits yet");
+
+  cfSubApprove(cfSubId);
+  const backApproved = await new Client().fetch(cfReturn.pathname + cfReturn.search, { method: "POST" });
+  ok(backApproved.status === 303 && (backApproved.headers.get("location") || "").includes("autopay=active"), "after approving, the customer lands on 'membership active'");
+  const b1 = await benefits();
+  ok(b1.active && b1.discountPercent === 15 && b1.freeDelivery, "member benefits apply straight away");
+  const renews1 = new Date(b1.renewsAt!).getTime();
+  ok(renews1 - Date.now() > 27 * 86_400_000 && renews1 - Date.now() < 32 * 86_400_000, "…paid up for one month");
+  const welcomes = () => wa.calls.filter((c) => c.body.to === "91" + mPhone && JSON.stringify(c.body).includes("Welcome to")).length;
+  ok(!!(await waitFor(async () => welcomes() === 1)), "a WhatsApp welcome is sent");
+  await new Client().fetch(cfReturn.pathname + cfReturn.search);
+  const row1 = await memberSub(joinJson.subscription.id);
+  ok(row1.status === "ACTIVE" && row1.charges.length === 1 && new Date(row1.currentEnd!).getTime() === renews1 && welcomes() === 1, "the same news twice changes nothing (one payment, one welcome)");
+
+  const renewal = cfSubCharge(cfSubId);
+  const subEvent = (type: string, data: Record<string, unknown>) => ({ type, event_time: new Date().toISOString(), data: { subscription_id: cfSubId, cf_subscription_id: cfs.cf_subscription_id, ...data } });
+  const paidEvent = subEvent("SUBSCRIPTION_PAYMENT_SUCCESS", { payment_id: renewal.payment_id, cf_payment_id: renewal.cf_payment_id, payment_type: "CHARGE", payment_status: "SUCCESS", payment_amount: 299 });
+  const renewHook = await cfHook(paidEvent);
+  const row2 = await memberSub(joinJson.subscription.id);
+  ok(renewHook.status === 200 && row2.charges.length === 2 && new Date(row2.currentEnd!).getTime() > renews1 + 27 * 86_400_000, "Cashfree's monthly debit (signed webhook) adds a month");
+  await cfHook(paidEvent);
+  ok((await memberSub(joinJson.subscription.id)).charges.length === 2, "a replayed renewal webhook adds nothing");
+  const forgedRenewal = await cfHook(subEvent("SUBSCRIPTION_PAYMENT_SUCCESS", { payment_id: "made-up", cf_payment_id: 1, payment_type: "CHARGE", payment_status: "SUCCESS", payment_amount: 299 }), { sig: "bogus" });
+  ok(forgedRenewal.status === 401 && (await memberSub(joinJson.subscription.id)).charges.length === 2, "a forged renewal is refused and adds nothing (memberships are only read from Cashfree)");
+
+  cfSubCharge(cfSubId);
+  const dailyRun = await admin.fetch("/api/cron/meal-plans", { method: "POST" });
+  ok(dailyRun.status === 200 && (await memberSub(joinJson.subscription.id)).charges.length === 3, "the daily run catches a renewal whose webhook never came");
+  const memberAccounts = (await (await admin.fetch("/api/admin/accounts")).json()).invoices as { paymentType: string; paymentMethod: string; customerPhone: string }[];
+  ok(memberAccounts.filter((i) => i.paymentType === "Subscription" && i.paymentMethod === "cashfree" && i.customerPhone === "91" + mPhone).length === 3, "each membership payment shows in Accounts, as paid via Cashfree");
+
+  cfs.subscription_status = "CUSTOMER_CANCELLED";
+  await cfHook(subEvent("SUBSCRIPTION_STATUS_CHANGED", { subscription_details: { subscription_id: cfSubId, subscription_status: "CUSTOMER_CANCELLED" } }));
+  ok((await memberSub(joinJson.subscription.id)).status === "CANCELLED" && !(await benefits()).active, "cancelling AutoPay in the UPI app ends the membership");
+
+  const plansBefore = cf.plans.size;
+  const join2 = (await (await member.fetch("/api/subscriptions", { method: "POST", body: JSON.stringify({ planId: cfPlanJson.plan.id }) })).json()) as { subscription: MemberSub };
+  ok(cf.plans.size === plansBefore, "re-joining reuses the same Cashfree plan");
+  cfSubApprove(join2.subscription.cashfreeSubscriptionId!);
+  ok((await memberSub(join2.subscription.id)).status === "ACTIVE" && (await benefits()).active, "opening the membership page after approving shows it active, even without a webhook");
+  const cancel2 = await member.fetch(`/api/subscriptions/${join2.subscription.id}/cancel`, { method: "POST" });
+  ok(cancel2.status === 200 && !(await cancel2.json()).warning && !!cf.subs.get(join2.subscription.cashfreeSubscriptionId!)?.manage.includes("CANCEL"), "cancelling on the site stops the AutoPay at Cashfree");
+  ok(!(await benefits()).active, "…and the benefits");
+
+  await admin.fetch(`/api/plans/${cfPlanJson.plan.id}`, { method: "PATCH", body: JSON.stringify({ price: 349 }) });
+  const join3 = (await (await member.fetch("/api/subscriptions", { method: "POST", body: JSON.stringify({ planId: cfPlanJson.plan.id }) })).json()) as { subscription: MemberSub };
+  const plan3 = cf.plans.get(cf.subs.get(join3.subscription.cashfreeSubscriptionId!)!.plan_details.plan_id)!;
+  ok(plan3.plan_recurring_amount === 349 && plan3.plan_id !== cfp.plan_id && cfp.plan_recurring_amount === 299, "after a price change, new members get a new ₹349 Cashfree plan; existing mandates are untouched");
+
+  cf.rejectNext = { status: 400, message: "authorization_details.payment_methods : upi is not enabled", code: "payment_methods_invalid" };
+  const refusedJoin = await member.fetch("/api/subscriptions", { method: "POST", body: JSON.stringify({ planId: cfPlanJson.plan.id }) });
+  const refusedAuditRows = await (await admin.fetch("/api/admin/audit?action=payment.start_failed&limit=5")).json();
+  ok(refusedJoin.status === 502 && JSON.stringify(refusedAuditRows).includes("upi is not enabled"), "if Cashfree refuses, the customer gets a short message and Cashfree's reason is in Admin → Audit");
   await admin.fetch("/api/admin/settings", { method: "PATCH", body: JSON.stringify({ paymentGateway: "RAZORPAY" }) });
 
   // ---------- WhatsApp ordering, end to end (#8–#14) ----------

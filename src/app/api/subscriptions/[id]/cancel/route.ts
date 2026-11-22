@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { razorpay } from "@/lib/razorpay";
+import { cancelCashfreeMembership } from "@/lib/cashfree-memberships";
 import { audit, actorFrom } from "@/lib/audit";
 
 export const runtime = "nodejs";
@@ -32,6 +33,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       console.error("[Razorpay] subscription cancel failed:", msg);
     }
   }
+  if (sub.cashfreeSubscriptionId) {
+    try {
+      // Even when not yet approved here: the customer may have just approved it.
+      await cancelCashfreeMembership(sub.cashfreeSubscriptionId);
+    } catch (e) {
+      const msg = (e as Error).message;
+      if (sub.status !== "CREATED") warning = `Marked cancelled locally, but Cashfree reported: ${msg}`;
+      // eslint-disable-next-line no-console
+      console.error("[Cashfree] subscription cancel failed:", msg);
+    }
+  }
 
   const updated = await prisma.subscription.update({
     where: { id },
@@ -45,7 +57,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     entityType: "subscription",
     entityId: id,
     summary: `Membership "${sub.plan.name}" cancelled${isAdmin ? " by admin" : ""}`,
-    metadata: { razorpaySubscriptionId: sub.razorpaySubscriptionId },
+    metadata: { razorpaySubscriptionId: sub.razorpaySubscriptionId, cashfreeSubscriptionId: sub.cashfreeSubscriptionId, warning },
     req,
   });
 

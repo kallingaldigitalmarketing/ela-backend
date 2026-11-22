@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { generateMealPlanOrders } from "@/lib/meal-plan";
 import { istDateKey } from "@/lib/delivery";
 import { resumeCampaigns } from "@/lib/campaigns";
+import { syncCashfreeMemberships } from "@/lib/cashfree-memberships";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,10 +32,12 @@ export async function GET(req: Request) {
   const date = searchParams.get("date") || istDateKey();
   // Only a signed-in admin may override a closed store; the scheduled run never does.
   const force = searchParams.get("force") === "1" && (await getSession())?.role === "admin";
+  // First catch up on Cashfree AutoPay debits whose webhook didn't arrive, so meal plans use current memberships.
+  const memberships = await syncCashfreeMemberships().catch(() => null);
   const result = await generateMealPlanOrders(date, { force });
   // The same daily run picks up any WhatsApp campaign that stopped moving.
   const campaignsResumed = await resumeCampaigns().catch(() => 0);
-  return NextResponse.json({ ...result, campaignsResumed });
+  return NextResponse.json({ ...result, campaignsResumed, memberships });
 }
 
 export async function POST(req: Request) {

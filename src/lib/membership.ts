@@ -33,8 +33,11 @@ export async function getMembership(customerId: string | undefined | null): Prom
   });
   if (!sub) return NO_MEMBERSHIP;
 
-  // Lapsed (Razorpay webhook missed / payment failed) — treat as inactive.
-  if (sub.currentEnd && sub.currentEnd.getTime() < Date.now()) return NO_MEMBERSHIP;
+  // Lapsed (Razorpay webhook missed / payment failed) — treat as inactive. Cashfree
+  // AutoPay may debit a day or two after the period ends (bank cut-offs), so its
+  // memberships get that long before lapsing; a failed renewal pauses them anyway.
+  const grace = sub.cashfreeSubscriptionId ? 2 * 86_400_000 : 0;
+  if (sub.currentEnd && sub.currentEnd.getTime() + grace < Date.now()) return NO_MEMBERSHIP;
 
   return {
     active: true,

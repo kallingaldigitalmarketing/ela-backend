@@ -21,6 +21,7 @@ declare global {
     Razorpay?: new (options: Record<string, unknown>) => { open: () => void; on: (e: string, cb: (r: unknown) => void) => void };
     Cashfree?: (opts: { mode: "sandbox" | "production" }) => {
       checkout: (opts: { paymentSessionId: string; redirectTarget?: "_self" | "_blank" | "_top" | "_modal" }) => Promise<CashfreeCheckoutResult>;
+      subscriptionsCheckout: (opts: { subsSessionId: string; redirectTarget?: "_self" | "_blank" | "_top" }) => Promise<CashfreeCheckoutResult>;
     };
   }
 }
@@ -54,4 +55,15 @@ export async function cashfreeCheckout(paymentSessionId: string, mode: "sandbox"
   const ok = await loadCashfree();
   if (!ok || !window.Cashfree) throw new Error("Could not load the payment page. Check your connection and try again.");
   return window.Cashfree({ mode }).checkout({ paymentSessionId, redirectTarget: "_modal" });
+}
+
+/**
+ * Takes the customer to Cashfree to approve a membership's AutoPay (UPI AutoPay
+ * or card). Cashfree then returns them to the return_url given when the
+ * subscription was created; a result only comes back if it couldn't start.
+ */
+export async function cashfreeSubscriptionCheckout(subsSessionId: string, mode: "sandbox" | "production"): Promise<CashfreeCheckoutResult> {
+  const ok = await loadCashfree();
+  if (!ok || !window.Cashfree) throw new Error("Could not load the payment page. Check your connection and try again.");
+  return window.Cashfree({ mode }).subscriptionsCheckout({ subsSessionId, redirectTarget: "_self" });
 }

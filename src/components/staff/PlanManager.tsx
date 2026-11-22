@@ -86,6 +86,7 @@ const STATUS_CLS: Record<string, string> = {
 
 export function PlanManager() {
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [billing, setBilling] = useState<"cashfree" | "razorpay" | null>(null);
   const [subs, setSubs] = useState<Sub[]>([]);
   const [loading, setLoading] = useState(true);
   const [menu, setMenu] = useState<MenuLite[]>([]);
@@ -101,6 +102,7 @@ export function PlanManager() {
         fetch("/api/menu?all=1", { cache: "no-store" }).then((r) => r.json()),
       ]);
       setPlans(p.plans || []);
+      setBilling(p.billing ?? null);
       setSubs(s.subscriptions || []);
       setMenu((m.items || []).map((x: MenuLite) => ({ id: x.id, name: x.name, price: x.price })));
     } finally {
@@ -219,7 +221,12 @@ export function PlanManager() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-serif text-3xl text-foreground">Memberships</h1>
-          <p className="text-sm text-muted-foreground">Subscription plans and subscribers. Billing runs on Razorpay AutoPay (eMandate).</p>
+          <p className="text-sm text-muted-foreground">Subscription plans and subscribers.{" "}
+            {billing === "cashfree"
+              ? "New members pay by Cashfree AutoPay (UPI AutoPay or card); members who joined on Razorpay keep renewing there."
+              : billing === "razorpay"
+                ? "Billing runs on Razorpay AutoPay (eMandate)."
+                : "Online payment is off — set it up in Settings → Payments."}</p>
         </div>
         <div className="flex gap-2">
           <button onClick={exportSubs} className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm hover:bg-muted">
@@ -288,7 +295,7 @@ export function PlanManager() {
                 </div>
               </div>
 
-              {!p.razorpayPlanId && (
+              {billing === "razorpay" && !p.razorpayPlanId && (
                 <div className="mt-3 flex items-start gap-1.5 rounded-lg bg-destructive/10 px-2.5 py-2 text-[11px] text-destructive">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-px" />
                   Not linked to Razorpay — customers can&apos;t subscribe. Enable Subscriptions on your Razorpay account, then save this plan again.
@@ -516,7 +523,7 @@ export function PlanManager() {
               </label>
               {draft.id && (
                 <p className="text-[11px] text-muted-foreground">
-                  Changing price or billing cycle creates a new Razorpay plan. Existing members keep their current rate until they resubscribe.
+                  Changing price or billing cycle creates a new plan at the payment gateway. Existing members keep their current rate until they resubscribe.
                 </p>
               )}
             </div>

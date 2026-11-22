@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth";
 import { razorpay } from "@/lib/razorpay";
 import { razorpayPeriod } from "@/lib/membership";
 import { audit, actorFrom } from "@/lib/audit";
+import { activeGateway, gatewayAvailability } from "@/lib/payments";
 
 export const runtime = "nodejs";
 
@@ -18,7 +19,8 @@ export async function GET(req: Request) {
       orderBy: [{ sortOrder: "asc" }, { price: "asc" }],
       include: { mealItems: { include: { menuItem: { select: { id: true, name: true, price: true } } } }, _count: { select: { subscriptions: true } } },
     });
-    return NextResponse.json({ plans });
+    // Which gateway new memberships are billed on (Settings → Payments).
+    return NextResponse.json({ plans, billing: await activeGateway() });
   }
 
   const plans = await prisma.subscriptionPlan.findMany({
@@ -47,7 +49,8 @@ const createSchema = z.object({
   mealItems: z.array(z.object({ menuItemId: z.string().min(1), qty: z.number().int().min(1).max(20).default(1) })).max(10).optional(),
 });
 
-// POST /api/plans — admin creates a plan (also mirrored into Razorpay for AutoPay).
+// POST /api/plans — admin creates a plan (mirrored into Razorpay when it's set up;
+// Cashfree plans are made at a member's first sign-up).
 export async function POST(req: Request) {
   const s = await getSession();
   if (s?.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -64,21 +67,25 @@ export async function POST(req: Request) {
 
   // Mirror into Razorpay so subscriptions (eMandate/AutoPay) can bill against it.
   // If the account doesn't have Subscriptions enabled we still save the plan
-  // locally and tell the admin — the plan just can't be subscribed to yet.
+  // locally and tell the admin — while Razorpay bills memberships, the plan just
+  // can't be subscribed to yet.
   let razorpayPlanId: string | null = null;
   let warning: string | null = null;
-  try {
-    const rp = await razorpay().plans.create({
-      period: razorpayPeriod(d.interval),
-      interval: d.intervalCount,
-      item: { name: d.name, amount: d.price * 100, currency: "INR", description: d.description || undefined },
-    });
-    razorpayPlanId = rp.id;
-  } catch (e) {
-    const msg = String((e as { error?: { description?: string } })?.error?.description || e);
-    warning = `Saved locally, but Razorpay plan creation failed: ${msg}. Enable Subscriptions on your Razorpay account, then re-save this plan.`;
-    // eslint-disable-next-line no-console
-    console.error("[Razorpay] plan create failed:", msg);
+  const billing = await activeGateway();
+  if (gatewayAvailability().razorpay.configured) {
+    try {
+      const rp = await razorpay().plans.create({
+        period: razorpayPeriod(d.interval),
+        interval: d.intervalCount,
+        item: { name: d.name, amount: d.price * 100, currency: "INR", description: d.description || undefined },
+      });
+      razorpayPlanId = rp.id;
+    } catch (e) {
+      const msg = String((e as { error?: { description?: string } })?.error?.description || e);
+      if (billing === "razorpay") warning = `Saved locally, but Razorpay plan creation failed: ${msg}. Enable Subscriptions on your Razorpay account, then re-save this plan.`;
+      // eslint-disable-next-line no-console
+      console.error("[Razorpay] plan create failed:", msg);
+    }
   }
 
   const { mealItems, ...planFields } = d;

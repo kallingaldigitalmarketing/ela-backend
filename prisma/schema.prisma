@@ -521,6 +521,9 @@ model Subscription {
   status                 SubscriptionStatus @default(CREATED)
   razorpaySubscriptionId String?            @unique
   razorpayPaymentId      String?
+  /// Cashfree Subscriptions (AutoPay) — the subscription_id sent to Cashfree, and its last known status.
+  cashfreeSubscriptionId String?            @unique
+  cashfreeStatus         String?
 
   startedAt   DateTime?
   currentEnd  DateTime? // next renewal date
@@ -552,6 +555,7 @@ model SubscriptionCharge {
   subscriptionId    String
   amount            Int // whole rupees
   razorpayPaymentId String?      @unique
+  cashfreePaymentId String?      @unique
   paidAt            DateTime     @default(now())
 
   @@index([subscriptionId])

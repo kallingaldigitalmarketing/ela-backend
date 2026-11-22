@@ -240,21 +240,35 @@ board, and invoiced so the kitchen and stock counts behave normally.
 
 ## Turning on memberships
 
-1. **Razorpay → Subscriptions** must be enabled on the account (it is used to hold the
-   customer's **eMandate/AutoPay** authorisation).
-2. **Add the webhook** so renewals keep memberships active:
+Memberships renew automatically (AutoPay) on the gateway chosen in **Settings → Payments**.
+Members keep renewing on the gateway they joined on — a mandate can't move.
+
+**On Cashfree** (Subscriptions must be activated on the account):
+1. Cashfree → **Developers → Webhooks → Subscriptions** tab → add
+   `https://YOUR-DOMAIN/api/webhooks/cashfree`. Subscription events only arrive through
+   this tab, not the payment webhooks. Each event just makes the site re-read that
+   membership from Cashfree, and a daily run (the meal-plan cron) re-reads every active
+   one too, so a missed event delays a renewal by a day at most.
+2. Approving AutoPay (UPI AutoPay or card) on Cashfree pays the **first period**; Cashfree
+   then debits each period by itself. Plans are created at Cashfree on the first sign-up;
+   a price or cycle change makes a new one for new members.
+3. Customers sign in with WhatsApp, so Cashfree gets a placeholder email and is told to
+   notify them by SMS.
+
+**On Razorpay** (Razorpay → Subscriptions enabled; it holds the eMandate/AutoPay):
+1. **Add the webhook** so renewals keep memberships active:
    - URL `https://YOUR-DOMAIN/api/webhooks/razorpay`
    - Events: `subscription.charged`, `activated`, `halted`, `paused`, `resumed`,
      `cancelled`, `completed`
    - Put the webhook secret in **`RAZORPAY_WEBHOOK_SECRET`**. Unsigned calls are rejected.
-3. **Admin → Memberships** → edit the seeded plans (price, cycle, order discount, free
-   delivery, benefits) and switch them **Live**. Plans are seeded **inactive** so nothing
-   ever sells at a placeholder price.
+2. Each plan is mirrored into Razorpay on save. If a plan shows *"Not linked to Razorpay"*,
+   subscriptions aren't enabled on the account yet — fix that, then save the plan again.
+   Changing a live plan's price or cycle creates a **new** Razorpay plan; existing members
+   keep their old rate until they resubscribe.
 
-Each plan is mirrored into Razorpay on save. If a plan shows *"Not linked to Razorpay"*,
-subscriptions aren't enabled on the account yet — fix that, then save the plan again.
-Changing a live plan's price or cycle creates a **new** Razorpay plan; existing members
-keep their old rate until they resubscribe.
+Then **Admin → Memberships** → edit the seeded plans (price, cycle, order discount, free
+delivery, benefits) and switch them **Live**. Plans are seeded **inactive** so nothing
+ever sells at a placeholder price.
 
 ---
 
@@ -302,15 +316,16 @@ The Graph API version defaults to **v24.0** (v21.0 stops working on 21 Jan 2027)
 
 **Settings → Payments** chooses the gateway for website checkout and WhatsApp payment
 links: *Automatic* (Cashfree once its keys are set, otherwise Razorpay), *Cashfree* or
-*Razorpay*. Memberships with AutoPay stay on Razorpay (mandates can't move).
+*Razorpay*. New memberships use the same gateway (see *Turning on memberships*).
 
 1. Cashfree dashboard → **Payment Gateway → Developers → API Keys** → generate the App ID
    and Secret Key (use *Switch to Test* for test keys).
 2. In Vercel add **`CASHFREE_APP_ID`** and **`CASHFREE_SECRET_KEY`** (optionally
    `CASHFREE_ENV=sandbox|production`; test keys are recognised automatically), then **Redeploy**.
 3. Cashfree → **Developers → Whitelisting** → add your website's domain (needed for live payments).
-4. Webhooks are sent to `https://YOUR-DOMAIN/api/webhooks/cashfree` automatically with every
-   order; adding the same URL under Developers → Webhooks is optional.
+4. Payment webhooks are sent to `https://YOUR-DOMAIN/api/webhooks/cashfree` automatically with
+   every order. Also add that URL under **Developers → Webhooks** (payment *and* refund events):
+   refund status updates only arrive that way.
 5. Make sure **`NEXT_PUBLIC_SITE_URL`** is the site's real address — payment links use it.
 
 An order is marked paid only when the gateway confirms it (signed webhook, or the order

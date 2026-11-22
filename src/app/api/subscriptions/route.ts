@@ -5,6 +5,8 @@ import { getSession } from "@/lib/auth";
 import { razorpay } from "@/lib/razorpay";
 import { audit, actorFrom } from "@/lib/audit";
 import { addDays, istDateKey, toDbDate } from "@/lib/delivery";
+import { activeGateway } from "@/lib/payments";
+import { newCashfreeSubscriptionId, startCashfreeMembership, syncCashfreeMembership } from "@/lib/cashfree-memberships";
 import type { Prisma } from "@prisma/client";
 
 export const runtime = "nodejs";
@@ -19,6 +21,16 @@ export async function GET(req: Request) {
 
   const { searchParams } = new URL(req.url);
   const status = searchParams.get("status") || "";
+
+  if (s.role === "customer") {
+    // A sign-up still waiting for Cashfree's approval: ask Cashfree before showing it.
+    const waiting = await prisma.subscription.findMany({
+      where: { customerId: s.sub, status: "CREATED", cashfreeSubscriptionId: { not: null }, createdAt: { gt: new Date(Date.now() - 3 * 86_400_000) } },
+      select: { id: true },
+      take: 3,
+    });
+    for (const w of waiting) await syncCashfreeMembership(w.id, actorFrom(s)).catch(() => null);
+  }
 
   const where: Prisma.SubscriptionWhereInput = s.role === "customer" ? { customerId: s.sub } : {};
   if (s.role !== "customer" && status) where.status = status as Prisma.SubscriptionWhereInput["status"];
@@ -48,7 +60,8 @@ const createSchema = z.object({
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
 
-// POST /api/subscriptions — customer starts a membership (Razorpay eMandate/AutoPay).
+// POST /api/subscriptions — customer starts a membership with AutoPay, on the
+// gateway chosen in Settings → Payments (Cashfree Subscriptions or Razorpay).
 export async function POST(req: Request) {
   const s = await getSession();
   if (!s || s.role !== "customer") return NextResponse.json({ error: "Please log in to subscribe." }, { status: 401 });
@@ -77,19 +90,74 @@ export async function POST(req: Request) {
       }
     }
   }
-  if (!plan.razorpayPlanId) {
-    return NextResponse.json(
-      { error: "This plan isn't ready for online billing yet. Please contact us." },
-      { status: 503 },
-    );
-  }
-
   // One active membership at a time.
   const existing = await prisma.subscription.findFirst({ where: { customerId: s.sub, status: "ACTIVE" } });
   if (existing) return NextResponse.json({ error: "You already have an active membership." }, { status: 409 });
 
   const customer = await prisma.customer.findUnique({ where: { id: s.sub } });
   if (!customer) return NextResponse.json({ error: "Customer not found" }, { status: 404 });
+
+  const gateway = await activeGateway();
+  if (!gateway) return NextResponse.json({ error: "Online payment isn't available right now. Please try again later." }, { status: 503 });
+
+  // Service window: starts today (or the chosen date) and runs for the plan's
+  // configured duration, if any. Delivery preferences only mean something for meal plans.
+  const startKey = parsed.data.startDate || istDateKey();
+  const endKey = plan.durationDays ? addDays(startKey, plan.durationDays - 1) : null;
+  const mealFields = {
+    deliveryLocationId: isMeal ? (parsed.data.deliveryLocationId ?? null) : null,
+    deliverySlotId: isMeal ? (parsed.data.deliverySlotId ?? null) : null,
+    startDate: isMeal ? toDbDate(startKey) : null,
+    endDate: isMeal && endKey ? toDbDate(endKey) : null,
+  };
+
+  if (gateway === "cashfree") {
+    const subscription = await prisma.subscription.create({
+      data: { customerId: customer.id, planId: plan.id, status: "CREATED", cashfreeSubscriptionId: newCashfreeSubscriptionId(), ...mealFields },
+    });
+    try {
+      // Cashfree sends the customer back here after approving; that re-reads the subscription from Cashfree.
+      const returnUrl = `${new URL(req.url).origin}/api/subscriptions/cashfree/return?s=${subscription.id}`;
+      const session = await startCashfreeMembership(
+        { customerId: customer.id, cashfreeSubscriptionId: subscription.cashfreeSubscriptionId! },
+        plan,
+        customer,
+        returnUrl,
+      );
+      await audit({
+        actor: actorFrom(s),
+        action: "subscription.created",
+        entityType: "subscription",
+        entityId: subscription.id,
+        summary: `Started checkout for "${plan.name}" membership (Cashfree AutoPay)`,
+        metadata: { planId: plan.id, cashfreeSubscriptionId: subscription.cashfreeSubscriptionId },
+        req,
+      });
+      return NextResponse.json({ subscription, gateway: "cashfree", cashfree: session });
+    } catch (e) {
+      await prisma.subscription.delete({ where: { id: subscription.id } }).catch(() => {});
+      const msg = String((e as Error)?.message || e).slice(0, 500);
+      // eslint-disable-next-line no-console
+      console.error("[Cashfree] membership start failed:", msg);
+      await audit({
+        actor: actorFrom(s),
+        action: "payment.start_failed",
+        entityType: "subscription",
+        entityId: subscription.id,
+        summary: `Couldn't start Cashfree AutoPay for "${plan.name}": ${msg.slice(0, 200)}`,
+        metadata: { gateway: "cashfree", reason: msg, status: (e as { status?: number })?.status ?? null, code: (e as { code?: string })?.code ?? null },
+        req,
+      });
+      return NextResponse.json({ error: "Could not start the membership. Please try again." }, { status: 502 });
+    }
+  }
+
+  if (!plan.razorpayPlanId) {
+    return NextResponse.json(
+      { error: "This plan isn't ready for online billing yet. Please contact us." },
+      { status: 503 },
+    );
+  }
 
   try {
     const rp = await razorpay().subscriptions.create({
@@ -100,23 +168,8 @@ export async function POST(req: Request) {
       notes: { customerId: customer.id, phone: customer.phone, planId: plan.id },
     });
 
-    // Service window: starts today (or the chosen date) and runs for the plan's
-    // configured duration, if any.
-    const startKey = parsed.data.startDate || istDateKey();
-    const endKey = plan.durationDays ? addDays(startKey, plan.durationDays - 1) : null;
-
     const subscription = await prisma.subscription.create({
-      data: {
-        customerId: customer.id,
-        planId: plan.id,
-        status: "CREATED",
-        razorpaySubscriptionId: rp.id,
-        // Delivery preferences only mean something for meal plans.
-        deliveryLocationId: isMeal ? (parsed.data.deliveryLocationId ?? null) : null,
-        deliverySlotId: isMeal ? (parsed.data.deliverySlotId ?? null) : null,
-        startDate: isMeal ? toDbDate(startKey) : null,
-        endDate: isMeal && endKey ? toDbDate(endKey) : null,
-      },
+      data: { customerId: customer.id, planId: plan.id, status: "CREATED", razorpaySubscriptionId: rp.id, ...mealFields },
     });
 
     await audit({

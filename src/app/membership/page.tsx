@@ -9,6 +9,7 @@ import { Navbar } from "@/components/site/Navbar";
 import { Footer, WhatsAppFab } from "@/components/site/Footer";
 import { useAuth } from "@/lib/auth-client";
 import { inr } from "@/lib/utils";
+import { cashfreeSubscriptionCheckout } from "@/lib/gateway-client";
 
 type Plan = {
   id: string;
@@ -149,6 +150,22 @@ export default function MembershipPage() {
     if (!authLoading) load();
   }, [authLoading, load]);
 
+  // Back from approving AutoPay on Cashfree (via /api/subscriptions/cashfree/return).
+  useEffect(() => {
+    const outcome = new URLSearchParams(window.location.search).get("autopay");
+    if (!outcome) return;
+    window.history.replaceState(null, "", "/membership");
+    if (outcome === "active") {
+      toast.success("Welcome! Your membership is active 🌟");
+      refresh();
+    } else if (outcome === "pending") {
+      toast.message("We're confirming your AutoPay", { description: "This page updates as soon as Cashfree confirms it — usually within a minute." });
+      setTimeout(() => load().then(() => refresh()), 20_000);
+    } else {
+      toast.error("Membership not started", { description: "The AutoPay approval didn't go through. You can try again." });
+    }
+  }, [load, refresh]);
+
   const active = subs.find((s) => s.status === "ACTIVE") || null;
 
   async function subscribe(plan: Plan, meal?: MealChoice) {
@@ -172,6 +189,17 @@ export default function MembershipPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not start the membership");
+
+      if (data.gateway === "cashfree") {
+        // Cashfree takes over the page and brings the customer back to /membership.
+        opened = true;
+        const r = await cashfreeSubscriptionCheckout(data.cashfree.sessionId, data.cashfree.mode);
+        if (r?.error) {
+          opened = false;
+          throw new Error(r.error.message || "Could not open the AutoPay page");
+        }
+        return;
+      }
 
       const ok = await loadRazorpay();
       if (!ok || !window.Razorpay) throw new Error("Could not load the payment gateway");
@@ -382,7 +410,7 @@ export default function MembershipPage() {
                     </button>
                     {!active && (
                       <p className="mt-2 text-center text-[11px] text-muted-foreground">
-                        Secure eMandate via Razorpay · cancel anytime
+                        Secure AutoPay by UPI or card · cancel anytime
                       </p>
                     )}
                   </div>
