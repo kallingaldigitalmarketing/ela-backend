@@ -14,7 +14,7 @@ export function InvoiceView({ order, toolbar }: { order: InvoiceOrder; toolbar: 
       <div className="mx-auto max-w-3xl px-4">
         {toolbar}
 
-        <div className="rounded-2xl bg-white text-[#2D2D2D] shadow-soft ring-1 ring-black/5 p-8 print:shadow-none print:ring-0">
+        <div data-doc className="rounded-2xl bg-white text-[#2D2D2D] shadow-soft ring-1 ring-black/5 p-8 print:shadow-none print:ring-0">
           {/* Header */}
           <div className="flex items-start justify-between gap-6 border-b border-black/10 pb-6">
             <div className="flex items-center gap-3">

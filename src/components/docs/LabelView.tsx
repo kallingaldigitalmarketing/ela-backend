@@ -31,7 +31,7 @@ export async function LabelView({ order, toolbar }: { order: LabelOrder; toolbar
         {toolbar}
 
         {/* Label — sized for a standard 4x6 / A6 sticker */}
-        <div className="rounded-xl bg-white text-black ring-1 ring-black/10 p-5 print:ring-0 print:rounded-none">
+        <div data-doc className="rounded-xl bg-white text-black ring-1 ring-black/10 p-5 print:ring-0 print:rounded-none">
           <div className="flex items-center justify-between gap-3 border-b-2 border-black pb-3">
             <div className="flex items-center gap-2.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}

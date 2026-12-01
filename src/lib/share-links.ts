@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { siteUrl } from "./payments";
+import type { PdfLayout } from "./doc-pdf";
 
 /**
  * Secret links for sharing an order's invoice or delivery label, or a report,
@@ -46,7 +47,8 @@ export function validReportKey(type: string, e: unknown, k: unknown): boolean {
   return valid(`report:${type}:${expires}`, k);
 }
 
-type Share = { url: string; title: string; text: string };
+type Share = { url: string; title: string; text: string; pdf: { name: string; layout: PdfLayout } };
+const fileName = (s: string) => `${s.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "")}.pdf`;
 const ref = (id: string) => `#${id.slice(-6).toUpperCase()}`;
 const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
@@ -54,16 +56,19 @@ export const invoiceShare = (o: { id: string; invoiceNo: string | null; total: n
   url: orderDocLink("invoice", o.id),
   title: "Ela & Co. invoice",
   text: `Ela & Co. invoice ${o.invoiceNo || ref(o.id)} — ${rupees(o.total)}`,
+  pdf: { name: fileName(`Ela-invoice-${o.invoiceNo || o.id.slice(-6).toUpperCase()}`), layout: "a4" },
 });
 
 export const labelShare = (o: { id: string; customerName: string }): Share => ({
   url: orderDocLink("label", o.id),
   title: "Ela & Co. delivery label",
   text: `Delivery label for order ${ref(o.id)} (${o.customerName})`,
+  pdf: { name: fileName(`Ela-label-${o.id.slice(-6).toUpperCase()}`), layout: "label" },
 });
 
 export const reportShare = (type: string, title: string): Share => ({
   url: reportLink(type),
   title: `Ela & Co. — ${title}`,
   text: `Ela & Co. — ${title} (link works for ${REPORT_LINK_DAYS} days)`,
+  pdf: { name: fileName(`Ela-${title}`), layout: "a4-landscape" },
 });

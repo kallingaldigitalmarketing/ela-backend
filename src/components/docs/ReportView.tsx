@@ -13,7 +13,7 @@ export function ReportView({ report, toolbar }: { report: Report; toolbar: React
       <div className="mx-auto max-w-6xl px-4">
         {toolbar}
 
-        <div className="rounded-2xl bg-white text-[#2D2D2D] p-8 shadow-soft ring-1 ring-black/5 print:shadow-none print:ring-0 print:p-0">
+        <div data-doc className="rounded-2xl bg-white text-[#2D2D2D] p-8 shadow-soft ring-1 ring-black/5 print:shadow-none print:ring-0 print:p-0">
           <div className="flex items-start justify-between border-b-2 border-black/80 pb-4">
             <div className="flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
