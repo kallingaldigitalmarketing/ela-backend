@@ -12,7 +12,7 @@ export function CTA() {
           <div className="absolute inset-0 bg-gradient-to-r from-charcoal/85 via-charcoal/70 to-charcoal/40" />
           <FloatingLeaves />
           <div className="relative px-6 sm:px-12 lg:px-20 py-20 sm:py-28 max-w-3xl">
-            <div className="text-xs uppercase tracking-[0.3em] text-gold">Come to the table</div>
+            <div className="text-xs uppercase tracking-[0.3em] text-gold">Come To The Table</div>
             <h2 className="mt-4 font-serif text-4xl sm:text-6xl text-ivory text-balance leading-[1.05]">
               Experience Kerala on every plate.
             </h2>

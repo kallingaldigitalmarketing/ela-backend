@@ -316,7 +316,7 @@ export default function CheckoutPage() {
             <div className="mx-auto inline-flex h-16 w-16 items-center justify-center rounded-full bg-forest/10">
               <CheckCircle2 className="h-8 w-8 text-forest" />
             </div>
-            <h1 className="mt-5 font-serif text-4xl text-foreground sm:mt-6 sm:text-5xl">Order placed</h1>
+            <h1 className="mt-5 font-serif text-4xl text-foreground sm:mt-6 sm:text-5xl">Order Placed</h1>
             <p className="mt-3 text-muted-foreground">
               Your order <strong className="text-foreground">#{placed.id.slice(-6).toUpperCase()}</strong> for{" "}
               <strong className="text-foreground">{inr(placed.total)}</strong>{" "}
@@ -429,10 +429,10 @@ export default function CheckoutPage() {
               <div className="rounded-2xl border border-border bg-card p-4 shadow-soft sm:rounded-3xl sm:p-6">
                 <h2 className="font-serif text-2xl text-foreground">Your details</h2>
                 <div className="mt-4 space-y-3">
-                  <Field label="Full name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} placeholder="Anjali Nair" />
+                  <Field label="Full Name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} placeholder="Anjali Nair" />
                   <Field label="Phone (WhatsApp)" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} placeholder="+91 9XXXXXXXXX" type="tel" />
                   <label className="block">
-                    <div className="text-xs text-muted-foreground mb-1">Delivery location</div>
+                    <div className="text-xs text-muted-foreground mb-1">Delivery Location</div>
                     <select
                       value={form.locationId}
                       onChange={(e) => setForm({ ...form, locationId: e.target.value })}
@@ -454,7 +454,7 @@ export default function CheckoutPage() {
                   {slotsConfigured && (
                     <>
                       <div>
-                        <div className="text-xs text-muted-foreground mb-1">Delivery date</div>
+                        <div className="text-xs text-muted-foreground mb-1">Delivery Date</div>
                         <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
                           {days.map((d) => (
                             <button
@@ -472,7 +472,7 @@ export default function CheckoutPage() {
                       </div>
 
                       <div>
-                        <div className="text-xs text-muted-foreground mb-1">Delivery time</div>
+                        <div className="text-xs text-muted-foreground mb-1">Delivery Time</div>
                         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                           {(days.find((d) => d.date === form.date)?.slots ?? []).map((sl) => (
                             <button
@@ -522,7 +522,7 @@ export default function CheckoutPage() {
                       <input
                         value={couponInput}
                         onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                        placeholder="Coupon code"
+                        placeholder="Coupon Code"
                         className="min-w-0 flex-1 rounded-xl border border-input bg-background px-4 py-3 text-base font-mono uppercase placeholder:font-sans placeholder:normal-case placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-gold/60 sm:py-2.5 sm:text-sm"
                       />
                       <button
@@ -544,16 +544,16 @@ export default function CheckoutPage() {
                       active={form.method === "online"}
                       onClick={() => setForm({ ...form, method: "online" })}
                       icon={CreditCard}
-                      title="Pay online"
-                      sub={store.gatewayLabel ? "UPI · Cards · Wallets" : "Unavailable right now"}
+                      title="Pay Online"
+                      sub={store.gatewayLabel ? "UPI · Cards · Wallets" : "Unavailable Right Now"}
                     />
                     {store.codEnabled && (
                       <PayOption
                         active={form.method === "cod"}
                         onClick={() => setForm({ ...form, method: "cod" })}
                         icon={Wallet}
-                        title="Cash on Delivery"
-                        sub={store.codConfirmAmount > 0 ? `${inr(store.codConfirmAmount)} now, rest on delivery` : "Pay at your doorstep"}
+                        title="Cash On Delivery"
+                        sub={store.codConfirmAmount > 0 ? `${inr(store.codConfirmAmount)} now, rest on delivery` : "Pay At Your Doorstep"}
                       />
                     )}
                   </div>
@@ -568,7 +568,7 @@ export default function CheckoutPage() {
               </div>
 
               <div className="rounded-2xl border border-border bg-card p-4 shadow-soft sm:rounded-3xl sm:p-6">
-                <h2 className="font-serif text-2xl text-foreground">Order summary</h2>
+                <h2 className="font-serif text-2xl text-foreground">Order Summary</h2>
                 {slotsConfigured && form.date && form.slotId && (
                   <div className="mt-4 rounded-xl border border-border bg-background px-3 py-2.5 text-xs text-foreground">
                     <div className="text-muted-foreground mb-1">Delivering</div>

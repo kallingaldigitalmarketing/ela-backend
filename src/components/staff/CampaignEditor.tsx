@@ -1,5 +1,6 @@
 "use client";
 
+import { PillGlider, pillItem } from "@/components/staff/PillGlider";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, Upload, Users, Download, Loader2, X, Trash2, Send, CircleAlert, CheckCircle2, Search, StopCircle, Play, FileSpreadsheet } from "lucide-react";
@@ -319,7 +320,7 @@ function MapColumns({ sheet, busy, onCancel, onAdd }: { sheet: Sheet; busy: bool
       </div>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
         <label className="block">
-          <span className="text-muted-foreground">WhatsApp number column</span>
+          <span className="text-muted-foreground">WhatsApp Number Column</span>
           <select value={phoneCol} onChange={(e) => setPhoneCol(e.target.value)} className={`mt-1 ${field}`}>
             {sheet.columns.map((c) => (
               <option key={c}>{c}</option>
@@ -327,7 +328,7 @@ function MapColumns({ sheet, busy, onCancel, onAdd }: { sheet: Sheet; busy: bool
           </select>
         </label>
         <label className="block">
-          <span className="text-muted-foreground">Name column (optional)</span>
+          <span className="text-muted-foreground">Name Column (Optional)</span>
           <select value={nameCol} onChange={(e) => setNameCol(e.target.value)} className={`mt-1 ${field}`}>
             <option value="">— none —</option>
             {sheet.columns.map((c) => (
@@ -496,7 +497,7 @@ function ReviewStep({ d, id, health, call, busy }: { d: Detail; id: string; heal
   const limit = health?.limit ? LIMIT_NUM[health.limit] : undefined;
   const ready = d.problems.length === 0 && d.stats.total > 0 && c.optInConfirmed;
   return (
-    <Step n={3} title="Review & send" sub="Check everything, confirm consent, then send." done={false}>
+    <Step n={3} title="Review & Send" sub="Check everything, confirm consent, then send." done={false}>
       <dl className="grid grid-cols-[8rem_1fr] gap-y-1.5 text-xs">
         <dt className="text-muted-foreground">Template</dt>
         <dd className="text-foreground">
@@ -642,11 +643,13 @@ function RecipientTable({
         <Users className="h-4 w-4 text-muted-foreground" />
         <span className="text-sm font-medium text-foreground">{draft ? "Recipient list" : "Recipients"}</span>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          <PillGlider label="Recipient Filter" className="flex bg-muted">
           {chips.map((c) => (
-            <button key={c.k} onClick={() => setFilter(c.k)} className={`rounded-full px-2.5 py-1 text-[11px] ${filter === c.k ? "bg-primary text-primary-foreground" : "bg-muted text-foreground/80"}`}>
+            <button key={c.k} onClick={() => setFilter(c.k)} data-on={filter === c.k} aria-pressed={filter === c.k} className={pillItem(filter === c.k, "sm")}>
               {c.label}
             </button>
           ))}
+          </PillGlider>
           <label className="relative">
             <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or number" className="w-40 rounded-full border border-input bg-background py-1.5 pl-8 pr-3 text-base sm:text-xs" />

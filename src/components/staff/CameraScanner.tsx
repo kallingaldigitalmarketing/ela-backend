@@ -217,7 +217,7 @@ export function CameraScanner({
         <div className="flex items-center justify-between border-b border-border px-5 py-3">
           <div className="flex items-center gap-2">
             <Camera className="h-4 w-4 text-forest" />
-            <span className="font-medium text-foreground">Scan delivery label</span>
+            <span className="font-medium text-foreground">Scan Delivery Label</span>
           </div>
           <div className="flex items-center gap-1">
             {status === "scanning" && (
@@ -228,7 +228,7 @@ export function CameraScanner({
                   setFacing((f) => (f === "environment" ? "user" : "environment"));
                 }}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted"
-                title="Switch camera"
+                title="Switch Camera"
               >
                 <SwitchCamera className="h-4 w-4" />
               </button>

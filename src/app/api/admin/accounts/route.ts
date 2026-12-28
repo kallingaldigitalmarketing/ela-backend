@@ -4,6 +4,9 @@ import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { finalizeOrder } from "@/lib/fulfillment";
 import { audit, actorFrom } from "@/lib/audit";
+import { AccountingError, assertAccount, assertOpen } from "@/lib/accounting/guard";
+import { istDateKey, toDbDate } from "@/lib/delivery";
+import { normalizePhone } from "@/lib/utils";
 import type { Prisma } from "@prisma/client";
 
 // GET /api/admin/accounts — all generated invoices with filters.
@@ -126,6 +129,9 @@ const createSchema = z.object({
   customerPhone: z.string().trim().min(4).max(20),
   items: z.array(z.object({ name: z.string().trim().min(1).max(160), price: z.number().int().min(0).max(1_000_000), qty: z.number().int().min(1).max(999) })).min(1),
   paid: z.boolean().default(true),
+  /** Where a paid invoice's money went (blank = cash). */
+  accountId: z.string().min(1).optional(),
+  mode: z.enum(["Cash", "UPI", "Bank Transfer", "Card", "Cheque"]).default("Cash"),
 });
 
 // POST /api/admin/accounts — admin creates a manual invoice.
@@ -135,13 +141,27 @@ export async function POST(req: Request) {
 
   const parsed = createSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid data" }, { status: 400 });
-  const { customerName, customerPhone, items, paid } = parsed.data;
+  const { customerName, customerPhone, items, paid, accountId, mode } = parsed.data;
 
   const subtotal = items.reduce((n, i) => n + i.price * i.qty, 0);
   if (subtotal < 1) return NextResponse.json({ error: "Invoice total too low." }, { status: 400 });
+  if (subtotal > 10_000_000) return NextResponse.json({ error: "An invoice can be up to ₹1 crore." }, { status: 400 });
+
+  const today = istDateKey();
+  try {
+    await assertOpen(today);
+    if (paid && accountId) await assertAccount(accountId, "money");
+  } catch (e) {
+    if (e instanceof AccountingError) return NextResponse.json({ error: e.message }, { status: e.httpStatus });
+    throw e;
+  }
+  // The same person is one customer: an invoice for a known number joins their record.
+  const phone = normalizePhone(customerPhone);
+  const known = phone ? await prisma.customer.findUnique({ where: { phone }, select: { id: true } }) : null;
 
   const created = await prisma.order.create({
     data: {
+      customerId: known?.id,
       customerName,
       customerPhone,
       address: "Manual invoice",
@@ -153,6 +173,7 @@ export async function POST(req: Request) {
       paymentMethod: "manual",
       status: "DELIVERED",
       paymentStatus: paid ? "PAID" : "UNPAID",
+      ...(paid && accountId ? { receipts: { create: { date: toDbDate(today), amount: subtotal * 100, accountId, mode, createdBy: s.username } } } : {}),
       items: { create: items.map((i) => ({ name: i.name, mrp: i.price, price: i.price, qty: i.qty })) },
     },
   });

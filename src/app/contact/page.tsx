@@ -17,7 +17,7 @@ export default async function ContactPage() {
   const email = <a href={`mailto:${info.email}`}>{info.email}</a>;
   return (
     <PageLayout
-      eyebrow="Reach us"
+      eyebrow="Reach Us"
       title="We'd love to hear from you."
       intro="For orders, catering, feedback or collaborations — we usually reply within a working day."
       info={info}
@@ -25,7 +25,7 @@ export default async function ContactPage() {
       <div className="grid gap-6 sm:grid-cols-2">
         <div className="rounded-3xl border border-border bg-card p-8 shadow-soft">
           <MapPin className="h-6 w-6 text-gold" />
-          <div className="mt-4 font-serif text-xl text-foreground">Registered address</div>
+          <div className="mt-4 font-serif text-xl text-foreground">Registered Address</div>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground" data-registered-address>
             Ela &amp; Co.
             <br />
@@ -44,7 +44,7 @@ export default async function ContactPage() {
               {info.phone}
             </a>
             <a href={WHATSAPP_LINK} className="block">
-              Chat with us on WhatsApp
+              Chat With Us On WhatsApp
             </a>
           </p>
         </div>
@@ -56,7 +56,7 @@ export default async function ContactPage() {
           {info.openingHours && <p>{info.openingHours}</p>}
           {facts && (
             <p>
-              We deliver {facts.days} — see our <Link href="/delivery">Delivery policy</Link> for areas and time slots.
+              We deliver {facts.days} — see our <Link href="/delivery">Delivery Policy</Link> for areas and time slots.
             </p>
           )}
         </>
@@ -64,7 +64,7 @@ export default async function ContactPage() {
 
       <h2>Help with an order</h2>
       <p>
-        Log in and raise a ticket at <Link href="/support">Help &amp; complaints</Link> — you can add photos, and we&apos;ll
+        Log in and raise a ticket at <Link href="/support">Help &amp; Complaints</Link> — you can add photos, and we&apos;ll
         reply there. You can also <a href={WHATSAPP_LINK}>WhatsApp us</a> or write to {email}.
       </p>
 

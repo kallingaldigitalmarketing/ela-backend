@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { inr } from "@/lib/utils";
 import { qrSvg } from "@/lib/qr";
 
-export type LabelOrder = Prisma.OrderGetPayload<{ include: { items: true; deliverySlot: true } }>;
+export type LabelOrder = Prisma.OrderGetPayload<{ include: { items: true; deliverySlot: true; receipts: true } }>;
 
 /**
  * Kitchen delivery label with a QR code encoding the order id (spec #15).
@@ -17,8 +17,10 @@ export async function LabelView({ order, toolbar }: { order: LabelOrder; toolbar
   const qr = await qrSvg(order.id, 150);
 
   // What the rider must do about money at the door.
+  // Part payments already recorded in accounting (paise) come off the cash.
+  const received = Math.floor(order.receipts.reduce((n, r) => n + r.amount, 0) / 100);
   const isCod = order.paymentMethod === "cod" && order.paymentStatus !== "PAID";
-  const cashDue = isCod ? (order.codBalanceDue > 0 ? order.codBalanceDue : order.total) : 0;
+  const cashDue = isCod ? Math.max(0, (order.codBalanceDue > 0 ? order.codBalanceDue : order.total) - received) : 0;
   const prepaidPlan = order.paymentMethod === "subscription";
 
   const deliveryDay = order.deliveryDate
@@ -50,7 +52,7 @@ export async function LabelView({ order, toolbar }: { order: LabelOrder; toolbar
 
           <div className="flex gap-4 py-3">
             <div className="flex-1 min-w-0">
-              <div className="text-[10px] uppercase tracking-wider text-black/50">Deliver to</div>
+              <div className="text-[10px] uppercase tracking-wider text-black/50">Deliver To</div>
               <div className="text-lg font-semibold leading-tight">{order.customerName}</div>
               <div className="text-base font-medium">{order.customerPhone}</div>
               <div className="mt-1 text-sm leading-snug">{order.address}</div>
@@ -96,7 +98,7 @@ export async function LabelView({ order, toolbar }: { order: LabelOrder; toolbar
               Placed {new Date(order.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
             </div>
             <div className="text-right" data-testid="label-payment">
-              <div className="text-[10px] uppercase tracking-wider text-black/50">{isCod ? "Collect cash" : "Payment"}</div>
+              <div className="text-[10px] uppercase tracking-wider text-black/50">{isCod ? "Collect Cash" : "Payment"}</div>
               <div className={`text-xl font-bold ${isCod ? "underline" : ""}`}>
                 {isCod ? inr(cashDue) : prepaidPlan ? "PREPAID · PLAN" : order.paymentStatus === "PAID" ? "PAID" : inr(order.total)}
               </div>

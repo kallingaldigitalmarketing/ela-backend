@@ -11,12 +11,12 @@ const WA = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "917907577979";
 
 /** Policy pages payment gateways and customers look for. */
 const POLICY_LINKS = [
-  { href: "/about", label: "About us" },
-  { href: "/contact", label: "Contact us" },
-  { href: "/delivery", label: "Delivery policy" },
-  { href: "/refund", label: "Refund & cancellation" },
-  { href: "/privacy", label: "Privacy policy" },
-  { href: "/terms", label: "Terms & conditions" },
+  { href: "/about", label: "About Us" },
+  { href: "/contact", label: "Contact Us" },
+  { href: "/delivery", label: "Delivery Policy" },
+  { href: "/refund", label: "Refund & Cancellation" },
+  { href: "/privacy", label: "Privacy Policy" },
+  { href: "/terms", label: "Terms & Conditions" },
 ];
 
 /**
@@ -55,7 +55,7 @@ export function Footer({ info: given }: { info?: PublicSiteInfo }) {
               <BrandLogo size={56} />
               <div>
                 <div className="font-serif text-2xl">Ela &amp; Co.</div>
-                <div className="text-[10px] uppercase tracking-[0.3em] text-gold">Flavours Wrapped in Tradition</div>
+                <div className="text-[10px] uppercase tracking-[0.3em] text-gold">Flavours Wrapped In Tradition</div>
               </div>
             </div>
             <p className="mt-6 text-ivory/70 max-w-md leading-relaxed">
@@ -82,14 +82,14 @@ export function Footer({ info: given }: { info?: PublicSiteInfo }) {
               <li><Link href="/#menu" className="hover:text-gold">Menu</Link></li>
               <li><Link href="/#story" className="hover:text-gold">Our Story</Link></li>
               <li><Link href="/#gallery" className="hover:text-gold">Gallery</Link></li>
-              <li><Link href="/orders" className="hover:text-gold">Track your order</Link></li>
-              <li><Link href="/support" className="hover:text-gold">Help &amp; complaints</Link></li>
-              <li><Link href="/login" className="hover:text-gold">Customer login</Link></li>
+              <li><Link href="/orders" className="hover:text-gold">Track Your Order</Link></li>
+              <li><Link href="/support" className="hover:text-gold">Help &amp; Complaints</Link></li>
+              <li><Link href="/login" className="hover:text-gold">Customer Login</Link></li>
             </ul>
           </div>
 
           <div className="lg:col-span-4">
-            <div className="text-[10px] uppercase tracking-[0.3em] text-gold mb-4">Reach us</div>
+            <div className="text-[10px] uppercase tracking-[0.3em] text-gold mb-4">Reach Us</div>
             <ul className="space-y-3 text-sm text-ivory/80">
               <li className="flex items-start gap-3">
                 <MapPin className="h-4 w-4 text-gold mt-0.5 shrink-0" />

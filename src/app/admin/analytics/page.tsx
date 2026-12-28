@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { PillGlider, pillItem } from "@/components/staff/PillGlider";
 import { TrendingUp, ShoppingBag, Utensils, IndianRupee, TicketPercent, RefreshCw } from "lucide-react";
 import { StaffShell } from "@/components/staff/StaffShell";
 import { SalesBars, RankBars } from "@/components/staff/Charts";
@@ -48,19 +49,19 @@ export default function AnalyticsPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="font-serif text-3xl text-foreground">Analytics</h1>
         <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-full bg-muted p-1">
+          <PillGlider label="Period" className="inline-flex bg-muted">
             {RANGES.map((r) => (
               <button
                 key={r.key}
                 onClick={() => setRange(r.key)}
-                className={`rounded-full px-4 py-1.5 text-sm transition-colors ${
-                  range === r.key ? "bg-primary text-primary-foreground" : "text-foreground/80"
-                }`}
+                data-on={range === r.key}
+                aria-pressed={range === r.key}
+                className={pillItem(range === r.key)}
               >
                 {r.label}
               </button>
             ))}
-          </div>
+          </PillGlider>
           <ExportMenu type="analytics" label="Export" />
           <button onClick={() => load(range)} className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-2 text-sm hover:bg-muted">
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
@@ -72,9 +73,9 @@ export default function AnalyticsPage() {
       <div className="mt-6 grid grid-cols-2 lg:grid-cols-5 gap-4">
         <Stat icon={IndianRupee} label="Revenue" value={data ? inr(data.summary.totalRevenue) : "—"} accent />
         <Stat icon={ShoppingBag} label="Orders" value={data ? String(data.summary.totalOrders) : "—"} />
-        <Stat icon={Utensils} label="Items sold" value={data ? String(data.summary.itemsSold) : "—"} />
-        <Stat icon={TrendingUp} label="Avg order" value={data ? inr(data.summary.avgOrder) : "—"} />
-        <Stat icon={TicketPercent} label="Discounts given" value={data ? inr(data.summary.totalSaved) : "—"} />
+        <Stat icon={Utensils} label="Items Sold" value={data ? String(data.summary.itemsSold) : "—"} />
+        <Stat icon={TrendingUp} label="Avg Order" value={data ? inr(data.summary.avgOrder) : "—"} />
+        <Stat icon={TicketPercent} label="Discounts Given" value={data ? inr(data.summary.totalSaved) : "—"} />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-5">
@@ -90,7 +91,7 @@ export default function AnalyticsPage() {
         {/* Top items */}
         <div className="lg:col-span-2 rounded-2xl border border-border bg-card p-6 shadow-soft">
           <h2 className="font-serif text-xl text-foreground">Best &amp; least sellers</h2>
-          <p className="text-xs text-muted-foreground">By quantity in this period</p>
+          <p className="text-xs text-muted-foreground">By Quantity In This Period</p>
           <div className="mt-6">{data && <RankBars items={data.topItems} />}</div>
         </div>
       </div>

@@ -35,8 +35,14 @@ Cormorant Garamond).
   16px fields (no iOS zoom), no sideways scrolling from 360px up
 
 **Admin**
-- **Accounts** — every invoice with filters (status / method / date / customer),
-  totals, CSV export and **manual invoice creation**
+- **Web-app interface** — sidebar on computers, slide-out menu and top bar on tablets,
+  a gliding pill menu on phones (`PillGlider`); order search by name, phone, order or invoice number
+- **Accounting** (Admin → Accounting) — double-entry books kept from the orders themselves:
+  dashboard, invoices, payments received (one or many at once), customer balances,
+  expenses, vendor bills, vendors, banking, manual journals, chart of accounts and
+  14 reports. See [Accounting](#accounting)
+- **Delete an order** — admins only, with a confirmation, an optional reason and a choice
+  to return the dishes to stock. See [Deleting orders](#deleting-orders)
 - Full menu CRUD with **per-item discount %** and **stock limits**
 - **Delivery locations** — add/edit/remove areas, per-area fee, activate/deactivate
 - **Coupons** — percent or fixed, min order, max discount, usage limits, validity dates
@@ -106,7 +112,7 @@ Cormorant Garamond).
 - **Edge middleware** guarding `/admin`, `/kitchen`, `/orders`
 - JWT httpOnly session cookies (jose), bcrypt staff passwords, Zod validation
 - Security headers, SEO (`robots`, `sitemap`, `manifest`), `next/image` optimization
-- **Automated end-to-end test** (500+ checks) covering every module above, run against
+- **Automated end-to-end test** (680+ checks) covering every module above, run against
   local stand-ins for WhatsApp, OpenAI/Ollama, Razorpay and Cashfree (nothing real is
   ever messaged or charged)
 - Uploads stored in Postgres (2 MB/file cap) — no external object store to configure
@@ -175,10 +181,47 @@ Covers: menu, admin/kitchen auth & guards, menu CRUD + discounts, **sign-up vs l
 **coupons** (validity, min-order, duplicates, server-side re-check), **delivery
 locations** (fees, permissions), invoice generation, COD + stock decrement, kitchen
 status flow, store open/close, analytics, **Accounts** (filters + manual invoice),
-**CRM** aggregates, **review moderation**, **support tickets** (internal notes stay
+**accounting** (books balance after every step, double clicks, locked periods, GST),
+**order deletion**, **CRM** aggregates, **review moderation**, **support tickets** (internal notes stay
 hidden from customers), **label QR scan lookup**, and the audit trail.
 
 ---
+
+## Accounting
+
+Sales are never typed twice: invoices, online payments, refunds and memberships are read
+from the orders every time a page opens, so the books always match the order board. Only
+what the software can't know is entered by hand: cash received, expenses, bills, transfers
+and journals. Amounts are kept in paise; days and the April–March year are India time.
+
+- **First day:** post the opening balances in *Manual Journals* (debit cash and bank, credit
+  *Opening Balance Equity*). Then open *Invoices → Delivered, Not Collected* and record the
+  cash already collected on past cash-on-delivery orders; until then they show as unpaid.
+- **Cash on delivery:** marking an order Delivered does not record its cash. Tick the
+  invoices and use *Record Payment*.
+- **Payment Gateway account:** online payments sit there until a payout reaches the bank.
+  Record each payout with *Banking → Transfer Money*, with the fee that was kept.
+- **GST** is off until switched on in *Accounting Settings* (GSTIN, rate, start date).
+  Prices are treated as including it. Have an accountant confirm the rate and input credit.
+- **Lock date:** nothing on or before it can be added, changed, cancelled or deleted.
+- **Reports:** profit and loss, balance sheet, cash flow, receivables and payables aging,
+  sales by customer and item, expenses by category, purchases by vendor, GST summary,
+  trial balance, general ledger, journal report, account transactions (CSV and print/PDF).
+
+The rules are pure functions in `src/lib/accounting/ledger.ts`.
+
+## Deleting orders
+
+An order paid online must be refunded first, because no refund is possible once it is gone.
+Deleting takes the order, its invoice and its recorded payments out of every list and
+report, gives its coupon use back and never reuses its invoice number. The customer is not
+messaged; to tell them, set the status to *Cancelled* instead. The full order stays in
+**Admin → Audit**.
+
+## Text style
+
+Headings, buttons, labels, table headings and badges are in Title Case (rule in
+`src/app/globals.css`); sentences keep normal casing.
 
 ## Deploy to Vercel
 
@@ -363,6 +406,7 @@ The dev fallback prints OTPs to the server console. To deliver them for real:
 | POST   | `/api/orders`               | customer | Place order **+ Razorpay order**     |
 | GET    | `/api/orders`               | any      | Own orders (staff: all)              |
 | GET    | `/api/orders/[id]`          | owner/staff | Single order (for invoice)        |
+| DELETE | `/api/orders/[id]`          | admin    | Delete an order (`reason`, `restock`) |
 | PATCH  | `/api/orders/[id]/status`   | staff    | Update order status                  |
 | POST   | `/api/payments/verify`      | customer | **Verify Razorpay signature**        |
 | GET    | `/api/settings`             | public   | Store open state                     |
@@ -378,6 +422,12 @@ The dev fallback prints OTPs to the server console. To deliver them for real:
 | PATCH/DELETE | `/api/coupons/[id]`   | admin    | Update / delete a coupon             |
 | POST   | `/api/coupons/validate`     | customer | Validate a code against the cart     |
 | GET/POST | `/api/admin/accounts`     | admin    | Invoice list (filters) / manual invoice |
+| GET    | `/api/admin/accounting/overview`, `/reports/[name]`, `/customers` | admin | Dashboard, reports, balances |
+| GET    | `/api/admin/accounting/invoices`, `/invoices/[id]` | admin | Invoices with balances and entries |
+| GET/POST | `/api/admin/accounting/receipts`, `/expenses`, `/bills`, `/vendors`, `/journals`, `/chart` | admin | List / add (each with `/[id]` to change or delete) |
+| POST   | `/api/admin/accounting/bills/[id]/payments`, `/transfers` | admin | Pay a bill / move money |
+| GET    | `/api/admin/accounting/banking` | admin | Balances and account statement |
+| GET/PUT | `/api/admin/accounting/settings` | admin | GST and lock date |
 | GET    | `/api/admin/crm`            | admin    | Customer directory + aggregates      |
 | PATCH  | `/api/admin/crm/[id]`       | admin    | Save CRM notes / address             |
 | GET    | `/api/reviews`              | public   | Published reviews (`?all=1` admin)   |

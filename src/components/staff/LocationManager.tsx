@@ -156,11 +156,11 @@ export function LocationManager() {
               </button>
             </div>
             <div className="mt-4 space-y-3">
-              <Field label="Area name" value={draft.name} onChange={(v) => setDraft({ ...draft, name: v })} placeholder="Pattom" />
-              <Field label="Description (optional)" value={draft.area} onChange={(v) => setDraft({ ...draft, area: v })} placeholder="Near Medical College" />
+              <Field label="Area Name" value={draft.name} onChange={(v) => setDraft({ ...draft, name: v })} placeholder="Pattom" />
+              <Field label="Description (Optional)" value={draft.area} onChange={(v) => setDraft({ ...draft, area: v })} placeholder="Near Medical College" />
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Delivery fee (₹)" type="number" value={String(draft.deliveryFee)} onChange={(v) => setDraft({ ...draft, deliveryFee: Number(v) })} />
-                <Field label="Sort order" type="number" value={String(draft.sortOrder)} onChange={(v) => setDraft({ ...draft, sortOrder: Number(v) })} />
+                <Field label="Sort Order" type="number" value={String(draft.sortOrder)} onChange={(v) => setDraft({ ...draft, sortOrder: Number(v) })} />
               </div>
               <label className="flex items-center gap-2 text-sm text-foreground">
                 <input type="checkbox" checked={draft.active} onChange={(e) => setDraft({ ...draft, active: e.target.checked })} className="h-4 w-4" />

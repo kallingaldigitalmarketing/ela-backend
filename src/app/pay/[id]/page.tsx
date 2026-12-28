@@ -5,7 +5,7 @@ import { activeGateway, GATEWAY_LABEL, onlineAmountDue, paymentBlocker, reconcil
 import { PayView, type PayOrder } from "@/components/site/PayView";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Pay for your order", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Pay For Your Order", robots: { index: false, follow: false } };
 
 async function load(id: string) {
   return prisma.order.findUnique({ where: { id }, include: { items: true, deliverySlot: true } });

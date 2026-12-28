@@ -86,7 +86,7 @@ export default function SupportPage() {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <div className="text-xs uppercase tracking-[0.3em] text-gold">Support</div>
-              <h1 className="mt-3 font-serif text-4xl sm:text-5xl text-foreground">Help &amp; complaints</h1>
+              <h1 className="mt-3 font-serif text-4xl sm:text-5xl text-foreground">Help &amp; Complaints</h1>
               <p className="mt-2 text-muted-foreground">Raise an issue and track it here — no need to call.</p>
             </div>
             <button onClick={() => setCreating(true)} className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">
@@ -181,13 +181,13 @@ function NewTicket({ onClose, onCreated }: { onClose: () => void; onCreated: () 
         </div>
         <div className="mt-4 space-y-3">
           <label className="block">
-            <span className="text-xs text-muted-foreground">Issue category</span>
+            <span className="text-xs text-muted-foreground">Issue Category</span>
             <select value={category} onChange={(e) => setCategory(e.target.value)} className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2.5 text-base sm:text-sm">
               {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </label>
           <label className="block">
-            <span className="text-xs text-muted-foreground">Related order (optional)</span>
+            <span className="text-xs text-muted-foreground">Related Order (Optional)</span>
             <select value={orderId} onChange={(e) => setOrderId(e.target.value)} className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2.5 text-base sm:text-sm">
               <option value="">Not about a specific order</option>
               {orders.map((o) => <option key={o.id} value={o.id}>{o.invoiceNo || `#${o.id.slice(-6).toUpperCase()}`}</option>)}
@@ -198,10 +198,10 @@ function NewTicket({ onClose, onCreated }: { onClose: () => void; onCreated: () 
             <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Short summary" className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2.5 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-gold/60" />
           </label>
           <label className="block">
-            <span className="text-xs text-muted-foreground">Describe the issue</span>
+            <span className="text-xs text-muted-foreground">Describe The Issue</span>
             <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2.5 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-gold/60" />
           </label>
-          <FileUpload files={attachments} onChange={setAttachments} disabled={saving} label="Attach photo or document (optional)" />
+          <FileUpload files={attachments} onChange={setAttachments} disabled={saving} label="Attach Photo Or Document (Optional)" />
         </div>
         <div className="mt-6 flex gap-3">
           <button onClick={submit} disabled={saving} className="flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { actorFrom } from "@/lib/audit";
-import { changeOrderStatus, StatusChangeError } from "@/lib/order-flow";
+import { assertCancellable, changeOrderStatus, StatusChangeError } from "@/lib/order-flow";
 import { refundOrder, RefundError } from "@/lib/payments";
 
 export const runtime = "nodejs";
@@ -25,6 +26,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
   try {
+    if (parsed.data.cancel) {
+      // Checked before any money moves, so a refund never succeeds with an error after it.
+      const o = await prisma.order.findUnique({ where: { id } });
+      if (o) await assertCancellable(o);
+    }
     let order = await refundOrder({ orderId: id, manual: parsed.data.manual, note: parsed.data.note, actor: actorFrom(s), req });
     if (parsed.data.cancel && order.status !== "CANCELLED" && order.status !== "DELIVERED") {
       order = (await changeOrderStatus({ orderId: id, to: "CANCELLED", actor: actorFrom(s), via: "board", req })).order as typeof order;

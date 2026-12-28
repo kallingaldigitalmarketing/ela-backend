@@ -43,8 +43,8 @@ export function CartSheet() {
 
       {/* Panel */}
       <aside
-        className={`fixed right-0 top-0 z-[70] flex h-full w-full max-w-md flex-col bg-background shadow-elegant transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          isOpen ? "translate-x-0" : "translate-x-full"
+        className={`fixed right-0 top-0 z-[70] flex h-full w-full max-w-md flex-col bg-background transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isOpen ? "translate-x-0 shadow-elegant" : "translate-x-full"
         }`}
         role="dialog"
         aria-label="Your cart"

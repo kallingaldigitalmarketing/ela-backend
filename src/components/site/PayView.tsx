@@ -115,7 +115,7 @@ export function PayView({ order, token, blocker, gatewayLabel }: { order: PayOrd
           <BrandLogo size={44} priority />
           <div className="leading-tight">
             <div className="font-serif text-xl text-foreground">Ela &amp; Co.</div>
-            <div className="text-[10px] uppercase tracking-[0.28em] text-gold">Secure payment</div>
+            <div className="text-[10px] uppercase tracking-[0.28em] text-gold">Secure Payment</div>
           </div>
         </div>
 
@@ -175,7 +175,7 @@ export function PayView({ order, token, blocker, gatewayLabel }: { order: PayOrd
                   <p className="mt-1 text-sm text-muted-foreground">
                     {order.codBalanceDue > 0 ? `${inr(order.codBalanceDue)} is due in cash on delivery. ` : ""}We&apos;ve sent the confirmation to your WhatsApp.
                   </p>
-                  <WaButton label="Back to WhatsApp" />
+                  <WaButton label="Back To WhatsApp" />
                 </div>
               ) : order.paymentStatus === "REFUNDED" ? (
                 <Notice text="This order was refunded." />

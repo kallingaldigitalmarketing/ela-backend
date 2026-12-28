@@ -108,10 +108,10 @@ export function ComplaintsBoard() {
           <p className="text-sm text-muted-foreground">Customer complaints and support tickets. {openCount > 0 && <span className="text-gold font-medium">{openCount} needing attention.</span>}</p>
         </div>
         <div className="flex gap-2">
-          <button onClick={exportCsv} className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm hover:bg-muted" title="Export exactly what the filters show">
+          <button onClick={exportCsv} className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm hover:bg-muted" title="Export Exactly What The Filters Show">
             <Download className="h-4 w-4" /> Filtered CSV
           </button>
-          <ExportMenu type="complaints" label="Export all" />
+          <ExportMenu type="complaints" label="Export All" />
         </div>
       </div>
 

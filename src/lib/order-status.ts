@@ -7,10 +7,10 @@ export type OrderStatus =
   | "CANCELLED";
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {
-  PENDING: "Awaiting payment",
-  PLACED: "Order confirmed",
+  PENDING: "Awaiting Payment",
+  PLACED: "Order Confirmed",
   PREPARING: "Preparing",
-  OUT_FOR_DELIVERY: "Out for delivery",
+  OUT_FOR_DELIVERY: "Out For Delivery",
   DELIVERED: "Delivered",
   CANCELLED: "Cancelled",
 };

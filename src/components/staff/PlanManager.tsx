@@ -165,7 +165,7 @@ export function PlanManager() {
       if (d.storeClosed) {
         toast.warning("Store is closed — meal orders were not generated", {
           description: "Reopen the store, or generate them anyway for prepaid subscribers.",
-          action: { label: "Generate anyway", onClick: () => runGenerator(true) },
+          action: { label: "Generate Anyway", onClick: () => runGenerator(true) },
           duration: 12000,
         });
         return;
@@ -232,7 +232,7 @@ export function PlanManager() {
           <button onClick={exportSubs} className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm hover:bg-muted">
             <Download className="h-4 w-4" /> Quick CSV
           </button>
-          <ExportMenu type="subscriptions" label="Export all" />
+          <ExportMenu type="subscriptions" label="Export All" />
           <button
             onClick={() => runGenerator()}
             disabled={running}
@@ -248,8 +248,8 @@ export function PlanManager() {
       </div>
 
       <div className="mt-6 grid grid-cols-3 gap-3">
-        <Stat label="Active members" value={String(activeSubs.length)} />
-        <Stat label="Recurring revenue" value={inr(mrr)} />
+        <Stat label="Active Members" value={String(activeSubs.length)} />
+        <Stat label="Recurring Revenue" value={inr(mrr)} />
         <Stat label="Plans" value={String(plans.length)} />
       </div>
 
@@ -388,8 +388,8 @@ export function PlanManager() {
               <button onClick={() => setDraft(null)} className="h-8 w-8 inline-flex items-center justify-center rounded-full hover:bg-muted"><X className="h-4 w-4" /></button>
             </div>
             <div className="mt-4 space-y-3">
-              <Field label="Plan name" value={draft.name} onChange={(v) => setDraft({ ...draft, name: v })} placeholder="Ela Gold" />
-              <Field label="Short description" value={draft.description} onChange={(v) => setDraft({ ...draft, description: v })} placeholder="For families who order weekly" />
+              <Field label="Plan Name" value={draft.name} onChange={(v) => setDraft({ ...draft, name: v })} placeholder="Ela Gold" />
+              <Field label="Short Description" value={draft.description} onChange={(v) => setDraft({ ...draft, description: v })} placeholder="For families who order weekly" />
               <div className="grid grid-cols-3 gap-3">
                 <Field label="Price (₹)" type="number" value={draft.price} onChange={(v) => setDraft({ ...draft, price: v })} />
                 <label className="block">
@@ -400,11 +400,11 @@ export function PlanManager() {
                     <option value="YEARLY">Yearly</option>
                   </select>
                 </label>
-                <Field label="Every N cycles" type="number" value={draft.intervalCount} onChange={(v) => setDraft({ ...draft, intervalCount: v })} />
+                <Field label="Every N Cycles" type="number" value={draft.intervalCount} onChange={(v) => setDraft({ ...draft, intervalCount: v })} />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Order discount %" type="number" value={draft.discountPercent} onChange={(v) => setDraft({ ...draft, discountPercent: v })} />
-                <Field label="Sort order" type="number" value={draft.sortOrder} onChange={(v) => setDraft({ ...draft, sortOrder: v })} />
+                <Field label="Sort Order" type="number" value={draft.sortOrder} onChange={(v) => setDraft({ ...draft, sortOrder: v })} />
               </div>
               <label className="flex items-center gap-2 text-sm text-foreground">
                 <input type="checkbox" checked={draft.freeDelivery} onChange={(e) => setDraft({ ...draft, freeDelivery: e.target.checked })} className="h-4 w-4" />
@@ -412,14 +412,14 @@ export function PlanManager() {
               </label>
               {/* Plan kind: perks only, or an auto-ordering meal plan */}
               <div>
-                <span className="text-xs text-muted-foreground">Plan type</span>
+                <span className="text-xs text-muted-foreground">Plan Type</span>
                 <div className="mt-1 grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setDraft({ ...draft, kind: "DISCOUNT" })}
                     className={`rounded-xl border px-3 py-2.5 text-left text-xs ${draft.kind === "DISCOUNT" ? "border-forest bg-forest/5" : "border-border hover:border-forest/40"}`}
                   >
-                    <div className="font-medium text-foreground">Discount membership</div>
+                    <div className="font-medium text-foreground">Discount Membership</div>
                     <div className="text-muted-foreground">Perks on orders they place</div>
                   </button>
                   <button
@@ -427,7 +427,7 @@ export function PlanManager() {
                     onClick={() => setDraft({ ...draft, kind: "MEAL" })}
                     className={`rounded-xl border px-3 py-2.5 text-left text-xs ${draft.kind === "MEAL" ? "border-forest bg-forest/5" : "border-border hover:border-forest/40"}`}
                   >
-                    <div className="font-medium text-foreground">Meal plan</div>
+                    <div className="font-medium text-foreground">Meal Plan</div>
                     <div className="text-muted-foreground">Delivers automatically each day</div>
                   </button>
                 </div>
@@ -514,7 +514,7 @@ export function PlanManager() {
               )}
 
               <label className="block">
-                <span className="text-xs text-muted-foreground">Extra benefits (one per line)</span>
+                <span className="text-xs text-muted-foreground">Extra Benefits (One Per Line)</span>
                 <textarea value={draft.benefits} onChange={(e) => setDraft({ ...draft, benefits: e.target.value })} rows={4} placeholder={"Priority kitchen slot\nEarly access to festival menus"} className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-gold/60" />
               </label>
               <label className="flex items-center gap-2 text-sm text-foreground">

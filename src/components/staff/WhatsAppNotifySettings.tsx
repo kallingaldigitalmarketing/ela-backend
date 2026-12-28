@@ -98,7 +98,7 @@ export function WhatsAppNotifySettings() {
             <MessageCircle className="h-5 w-5" />
           </div>
           <div>
-            <div className="font-medium text-foreground">WhatsApp order updates</div>
+            <div className="font-medium text-foreground">WhatsApp Order Updates</div>
             <div className="text-xs text-muted-foreground">Sent automatically when an order&apos;s status changes.</div>
           </div>
         </div>
@@ -139,7 +139,7 @@ export function WhatsAppNotifySettings() {
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-medium text-foreground">{STATUS_LABEL[st as OrderStatus]}</div>
                   <div className="truncate text-xs text-muted-foreground">
-                    {custom ? "Custom message" : "Built-in message"} · {preview(textFor(st)).split("\n")[0]}
+                    {custom ? "Custom Message" : "Built-In Message"} · {preview(textFor(st)).split("\n")[0]}
                   </div>
                 </div>
                 <button
@@ -201,7 +201,7 @@ export function WhatsAppNotifySettings() {
       </div>
 
       <div className="mt-5 rounded-xl bg-muted/50 p-4">
-        <div className="text-sm font-medium text-foreground">Approved template (recommended)</div>
+        <div className="text-sm font-medium text-foreground">Approved Template (Recommended)</div>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
           WhatsApp only delivers free-text messages to customers who messaged you in the last 24 hours. For everyone else,
           create a <strong>Utility</strong> template in Meta → WhatsApp Manager → Message templates with this body, then enter

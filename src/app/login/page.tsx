@@ -134,7 +134,7 @@ export default function CustomerLoginPage() {
           <form onSubmit={requestOtp} className="mt-6 space-y-4">
             {mode === "signup" && (
               <label className="block">
-                <span className="text-xs text-muted-foreground">Full name</span>
+                <span className="text-xs text-muted-foreground">Full Name</span>
                 <input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -145,7 +145,7 @@ export default function CustomerLoginPage() {
               </label>
             )}
             <label className="block">
-              <span className="text-xs text-muted-foreground">WhatsApp number</span>
+              <span className="text-xs text-muted-foreground">WhatsApp Number</span>
               <input
                 value={phone}
                 onChange={(e) => {
@@ -213,7 +213,7 @@ export default function CustomerLoginPage() {
         <div className="mt-8 pt-6 border-t border-border text-center text-xs text-muted-foreground">
           Staff member?{" "}
           <Link href="/staff/login" className="text-forest underline underline-offset-4">
-            Admin / Kitchen login
+            Admin / Kitchen Login
           </Link>
         </div>
       </div>

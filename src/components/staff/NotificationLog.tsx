@@ -1,5 +1,6 @@
 "use client";
 
+import { PillGlider, pillItem } from "@/components/staff/PillGlider";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { RefreshCw, RotateCw, Search, ChevronDown, AlertTriangle } from "lucide-react";
@@ -31,7 +32,7 @@ const FILTERS = [
   { key: "", label: "All" },
   { key: "FAILED", label: "Failed" },
   { key: "SENT", label: "Sent" },
-  { key: "SKIPPED", label: "Not sent" },
+  { key: "SKIPPED", label: "Not Sent" },
 ] as const;
 
 const when = (iso: string) =>
@@ -39,7 +40,7 @@ const when = (iso: string) =>
 
 function StatusChip({ r }: { r: Row }) {
   if (r.status === "FAILED") return <span className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-medium text-destructive">Failed</span>;
-  if (r.status === "SKIPPED") return <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">Not sent</span>;
+  if (r.status === "SKIPPED") return <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">Not Sent</span>;
   if (r.status === "PENDING") return <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">Sending…</span>;
   const receipt = r.deliveryStatus === "read" ? "Read ✓✓" : r.deliveryStatus === "delivered" ? "Delivered ✓✓" : "Sent ✓";
   return <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${r.deliveryStatus === "read" ? "bg-blue-500/10 text-blue-700" : "bg-green-500/15 text-green-700"}`}>{receipt}</span>;
@@ -126,15 +127,19 @@ export function NotificationLog() {
       )}
 
       <div className="mt-5 flex flex-wrap items-center gap-2">
+        <PillGlider label="Message Filter" className="flex bg-muted">
         {FILTERS.map((f) => (
           <button
             key={f.key}
             onClick={() => setFilter(f.key)}
-            className={`rounded-full px-4 py-1.5 text-sm ${filter === f.key ? "bg-primary text-primary-foreground" : "bg-muted text-foreground/80 hover:bg-secondary"}`}
+            data-on={filter === f.key}
+            aria-pressed={filter === f.key}
+            className={pillItem(filter === f.key)}
           >
             {f.label}
           </button>
         ))}
+        </PillGlider>
         <label className="relative ml-auto block w-full sm:w-72">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
@@ -205,7 +210,7 @@ export function NotificationLog() {
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] uppercase tracking-wider text-muted-foreground">WhatsApp response</div>
+                    <div className="text-[11px] uppercase tracking-wider text-muted-foreground">WhatsApp Response</div>
                     <pre className="mt-1 max-h-56 overflow-auto rounded-xl bg-charcoal p-3 text-[11px] leading-relaxed text-ivory/90">
                       {r.response ? JSON.stringify(r.response, null, 2) : "—"}
                     </pre>

@@ -68,15 +68,15 @@ export default function ReviewCollectionPage() {
                 ))}
               </div>
               <label className="block">
-                <span className="text-xs text-muted-foreground">Your name</span>
+                <span className="text-xs text-muted-foreground">Your Name</span>
                 <input value={name} onChange={(e) => setName(e.target.value)} required className="mt-1 w-full rounded-xl border border-input bg-background px-4 py-3 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-gold/60" />
               </label>
               <label className="block">
-                <span className="text-xs text-muted-foreground">Area (optional)</span>
+                <span className="text-xs text-muted-foreground">Area (Optional)</span>
                 <input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Trivandrum" className="mt-1 w-full rounded-xl border border-input bg-background px-4 py-3 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-gold/60" />
               </label>
               <label className="block">
-                <span className="text-xs text-muted-foreground">Your review</span>
+                <span className="text-xs text-muted-foreground">Your Review</span>
                 <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} required className="mt-1 w-full rounded-xl border border-input bg-background px-4 py-3 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-gold/60" />
               </label>
               <button type="submit" disabled={loading} className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">

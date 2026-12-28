@@ -115,7 +115,7 @@ export function AiSettings() {
             <Sparkles className="h-5 w-5" />
           </div>
           <div>
-            <div className="font-medium text-foreground">AI assistant for WhatsApp</div>
+            <div className="font-medium text-foreground">AI Assistant For WhatsApp</div>
             <div className="text-xs text-muted-foreground">Answers customer chats until a team member takes over.</div>
           </div>
         </div>
@@ -148,7 +148,7 @@ export function AiSettings() {
       {provider === "OPENAI" && (
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <div>
-            <div className="text-xs text-muted-foreground">API key</div>
+            <div className="text-xs text-muted-foreground">API Key</div>
             {v.keySource === "admin" && (
               <div className="mt-1 flex items-center justify-between gap-2 rounded-xl bg-muted px-3 py-2 text-sm">
                 <span className="inline-flex items-center gap-1.5 font-mono text-xs">
@@ -191,7 +191,7 @@ export function AiSettings() {
               </datalist>
             </label>
             <label className="block">
-              <span className="text-xs text-muted-foreground">API address (leave blank for OpenAI)</span>
+              <span className="text-xs text-muted-foreground">API Address (Leave Blank For OpenAI)</span>
               <input
                 value={baseUrl}
                 onChange={(e) => setBaseUrl(e.target.value)}
@@ -206,7 +206,7 @@ export function AiSettings() {
       {provider === "OLLAMA" && (
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <label className="block">
-            <span className="text-xs text-muted-foreground">Ollama server address</span>
+            <span className="text-xs text-muted-foreground">Ollama Server Address</span>
             <input
               value={ollamaUrl}
               onChange={(e) => setOllamaUrl(e.target.value)}

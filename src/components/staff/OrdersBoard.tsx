@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { PillGlider, pillItem } from "@/components/staff/PillGlider";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
@@ -29,10 +30,13 @@ import {
   Undo2,
   SearchCheck,
   Loader2,
+  Search,
+  Trash2,
 } from "lucide-react";
 import { inr } from "@/lib/utils";
 import { downloadCsv } from "@/lib/export";
 import { ExportMenu } from "@/components/staff/ExportMenu";
+import { DeleteOrderDialog } from "@/components/staff/DeleteOrderDialog";
 import { CameraScanner, type ScanFeedback } from "@/components/staff/CameraScanner";
 import { FOCUS_ORDER_EVENT, FOCUS_ORDER_KEY, NEW_ORDERS_EVENT } from "@/components/staff/NewOrderAlerts";
 import { isAlertMuted, setAlertMuted, subscribeAlertMuted } from "@/lib/order-sound";
@@ -48,9 +52,9 @@ const FILTERS: { key: string; label: string; match: (o: OrderDTO) => boolean }[]
   { key: "active", label: "Active", match: (o) => !["DELIVERED", "CANCELLED", "PENDING"].includes(o.status) },
   { key: "PLACED", label: "New", match: (o) => o.status === "PLACED" },
   { key: "PREPARING", label: "Preparing", match: (o) => o.status === "PREPARING" },
-  { key: "OUT_FOR_DELIVERY", label: "Out for delivery", match: (o) => o.status === "OUT_FOR_DELIVERY" },
+  { key: "OUT_FOR_DELIVERY", label: "Out For Delivery", match: (o) => o.status === "OUT_FOR_DELIVERY" },
   { key: "DELIVERED", label: "Delivered", match: (o) => o.status === "DELIVERED" },
-  { key: "PENDING", label: "Awaiting payment", match: (o) => o.status === "PENDING" },
+  { key: "PENDING", label: "Awaiting Payment", match: (o) => o.status === "PENDING" },
   { key: "whatsapp", label: "WhatsApp", match: (o) => o.source === "whatsapp" },
   { key: "subscription", label: "Subscription", match: (o) => o.source === "subscription" },
   { key: "all", label: "All", match: () => true },
@@ -58,10 +62,10 @@ const FILTERS: { key: string; label: string; match: (o: OrderDTO) => boolean }[]
 
 // Next step in the fulfillment flow + the button label for it.
 const ADVANCE: Partial<Record<OrderStatus, { next: OrderStatus; label: string }>> = {
-  PENDING: { next: "PLACED", label: "Confirm order" },
-  PLACED: { next: "PREPARING", label: "Start preparing" },
-  PREPARING: { next: "OUT_FOR_DELIVERY", label: "Out for delivery" },
-  OUT_FOR_DELIVERY: { next: "DELIVERED", label: "Mark delivered" },
+  PENDING: { next: "PLACED", label: "Confirm Order" },
+  PLACED: { next: "PREPARING", label: "Start Preparing" },
+  PREPARING: { next: "OUT_FOR_DELIVERY", label: "Out For Delivery" },
+  OUT_FOR_DELIVERY: { next: "DELIVERED", label: "Mark Delivered" },
 };
 
 const orderTime = (iso: string) => new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -70,14 +74,25 @@ function minutesSince(iso: string) {
   return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
 }
 
+/** "12 min ago", "3 h ago", "2 days ago" */
+function ago(mins: number) {
+  if (mins === 0) return "Just Now";
+  if (mins < 60) return `${mins} min ago`;
+  if (mins < 1440) return `${Math.floor(mins / 60)} h ago`;
+  const d = Math.floor(mins / 1440);
+  return `${d} day${d === 1 ? "" : "s"} ago`;
+}
+
 /** How the order stands for money, in a word or two. */
 function paymentText(o: OrderDTO): { text: string; cls: string } {
   if (o.paymentStatus === "REFUNDED") return { text: `Refunded${o.refundAmount ? ` ${inr(o.refundAmount)}` : ""}`, cls: "text-muted-foreground" };
   if (o.refundStatus === "PENDING" || o.refundStatus === "REQUESTED") return { text: "Refund in progress", cls: "text-[oklch(0.55_0.12_75)]" };
+  if (o.paymentMethod === "cod" && o.paymentStatus === "PAID") return { text: "COD · collected", cls: "text-green-600" };
+  if (o.paymentMethod === "manual") return o.paymentStatus === "PAID" ? { text: "Paid", cls: "text-green-600" } : { text: "Not paid yet", cls: "text-muted-foreground" };
   if (o.paymentMethod === "cod") return { text: o.paymentStatus === "PARTIAL" ? `COD · ${inr(o.codBalanceDue ?? 0)} due` : "COD", cls: "text-muted-foreground" };
-  if (o.paymentStatus === "PAID") return { text: "Paid online", cls: "text-green-600" };
+  if (o.paymentStatus === "PAID") return { text: "Paid Online", cls: "text-green-600" };
   if (o.paymentStatus === "FAILED") return { text: "Payment failed", cls: "text-destructive" };
-  return { text: "Awaiting payment", cls: "text-muted-foreground" };
+  return { text: "Awaiting Payment", cls: "text-muted-foreground" };
 }
 
 export function OrdersBoard({ showStats = false }: { showStats?: boolean }) {
@@ -89,6 +104,8 @@ export function OrdersBoard({ showStats = false }: { showStats?: boolean }) {
   const [, setTick] = useState(0); // forces elapsed-time re-render
   const [scan, setScan] = useState("");
   const [scanned, setScanned] = useState<string | null>(null); // highlighted order id
+  const [search, setSearch] = useState("");
+  const [deleting, setDeleting] = useState<OrderDTO | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [scanBanner, setScanBanner] = useState<(ScanFeedback & { key: number }) | null>(null);
   const bannerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -217,7 +234,7 @@ export function OrdersBoard({ showStats = false }: { showStats?: boolean }) {
         fb = { tone: "success", title: `#${o.id.slice(-6).toUpperCase()} → ${STATUS_LABEL[data.to as OrderStatus]}`, detail: o.customerName };
         tone([[988, 0], [1319, 0.12]]);
       } else if (data.duplicate) {
-        fb = { tone: "info", title: "Already scanned", detail: data.error };
+        fb = { tone: "info", title: "Already Scanned", detail: data.error };
       } else {
         fb = { tone: "error", title: res.status === 404 ? "Unknown code" : "Can't move this order", detail: data.error || "Scan failed" };
         tone([[220, 0], [196, 0.2]], "square");
@@ -227,7 +244,7 @@ export function OrdersBoard({ showStats = false }: { showStats?: boolean }) {
         setTimeout(() => document.getElementById(`order-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
       }
     } catch {
-      fb = { tone: "error", title: "Scan failed", detail: "Check the connection and try again." };
+      fb = { tone: "error", title: "Scan Failed", detail: "Check the connection and try again." };
       tone([[220, 0], [196, 0.2]], "square");
     }
     if (opts.banner) showBanner(fb);
@@ -245,8 +262,12 @@ export function OrdersBoard({ showStats = false }: { showStats?: boolean }) {
 
   const visible = useMemo(() => {
     const f = FILTERS.find((x) => x.key === filter) || FILTERS[0];
-    return orders.filter(f.match);
-  }, [orders, filter]);
+    const q = search.trim().toLowerCase().replace(/^#/, "");
+    if (!q) return orders.filter(f.match);
+    // A search looks through every order, whichever tab is open.
+    const digits = q.replace(/\D/g, "");
+    return orders.filter((o) => o.id.slice(-6).includes(q) || o.customerName.toLowerCase().includes(q) || (o.invoiceNo ?? "").toLowerCase().includes(q) || (digits.length >= 4 && o.customerPhone.replace(/\D/g, "").includes(digits)));
+  }, [orders, filter, search]);
 
   function exportCsv() {
     if (!visible.length) return toast.error("Nothing to export");
@@ -330,10 +351,10 @@ export function OrdersBoard({ showStats = false }: { showStats?: boolean }) {
           >
             {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
           </button>
-          <button onClick={exportCsv} className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm hover:bg-muted" title="Export the orders currently in view">
+          <button onClick={exportCsv} className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm hover:bg-muted" title="Export The Orders Currently In View">
             <Download className="h-4 w-4" /> <span className="hidden sm:inline">View CSV</span>
           </button>
-          {showStats && <ExportMenu type="orders" label="Export all" />}
+          {showStats && <ExportMenu type="orders" label="Export All" />}
           <button onClick={load} className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm hover:bg-muted">
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
           </button>
@@ -342,32 +363,44 @@ export function OrdersBoard({ showStats = false }: { showStats?: boolean }) {
 
       {showStats && (
         <div className="mt-5 grid grid-cols-3 gap-3">
-          <MiniStat label="Today's revenue" value={inr(stats.revenue)} accent />
-          <MiniStat label="Today's orders" value={String(stats.count)} />
-          <MiniStat label="Active now" value={String(stats.active)} />
+          <MiniStat label="Today's Revenue" value={inr(stats.revenue)} accent />
+          <MiniStat label="Today's Orders" value={String(stats.count)} />
+          <MiniStat label="Active Now" value={String(stats.active)} />
         </div>
       )}
 
-      <div className="mt-5 flex flex-wrap gap-2">
+      <label className="relative mt-5 block max-w-md">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search name, phone, order or invoice number"
+          aria-label="Search orders"
+          className="w-full rounded-lg border border-input bg-card py-2.5 pl-9 pr-3 text-base focus:outline-none focus:ring-2 focus:ring-gold/60 sm:text-sm"
+        />
+      </label>
+
+      <PillGlider label="Order Filter" className="mt-4 flex w-fit bg-muted">
         {FILTERS.map((f) => (
           <button
             key={f.key}
             onClick={() => setFilter(f.key)}
-            className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm transition-colors ${
-              filter === f.key ? "bg-primary text-primary-foreground" : "bg-muted text-foreground/80 hover:bg-secondary"
-            }`}
+            data-on={filter === f.key}
+            aria-pressed={filter === f.key}
+            className={pillItem(filter === f.key)}
           >
             {f.label}
             <span className={`text-xs ${filter === f.key ? "text-primary-foreground/80" : "text-muted-foreground"}`}>{counts[f.key] ?? 0}</span>
           </button>
         ))}
-      </div>
+      </PillGlider>
 
       <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {loading && orders.length === 0 ? (
           Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-64 rounded-2xl border border-border bg-card animate-pulse" />)
         ) : visible.length === 0 ? (
-          <div className="text-muted-foreground">No orders in this view.</div>
+          <div className="text-muted-foreground">{search ? "No order matches your search." : "No orders in this view."}</div>
         ) : (
           visible.map((o) => {
             const advance = ADVANCE[o.status];
@@ -389,22 +422,22 @@ export function OrdersBoard({ showStats = false }: { showStats?: boolean }) {
                     <div className="flex items-center gap-2">
                       <span className="font-serif text-lg text-foreground">#{o.id.slice(-6).toUpperCase()}</span>
                       {o.source === "subscription" && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-gold/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-foreground" title="Generated automatically from a meal plan">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-gold/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-foreground" title="Generated Automatically From A Meal Plan">
                           <Repeat className="h-3 w-3" /> Subscription
                         </span>
                       )}
                       {o.source === "whatsapp" && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#25D366]/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#128C7E]" title="Ordered through the WhatsApp assistant">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#25D366]/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#128C7E]" title="Ordered Through The WhatsApp Assistant">
                           <MessageCircle className="h-3 w-3" /> WhatsApp
                         </span>
                       )}
                     </div>
-                    <div className="mt-0.5 text-[11px] text-muted-foreground" title="Order date and time">
+                    <div className="mt-0.5 text-[11px] text-muted-foreground" title="Order Date And Time">
                       {orderTime(o.placedAt ?? o.createdAt)}
                       {o.invoiceNo ? ` · ${o.invoiceNo}` : ""}
                     </div>
                     <div className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${urgency}`}>
-                      <Clock className="h-3 w-3" /> {mins === 0 ? "just now" : `${mins} min ago`}
+                      <Clock className="h-3 w-3" /> {ago(mins)}
                     </div>
                   </div>
                   <span className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${STATUS_BADGE[o.status]}`}>{STATUS_LABEL[o.status]}</span>
@@ -489,7 +522,7 @@ export function OrdersBoard({ showStats = false }: { showStats?: boolean }) {
                     disabled={saving === o.id}
                     onChange={(e) => setStatus(o.id, e.target.value as OrderStatus)}
                     className="rounded-full border border-input bg-background px-3 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-gold/60"
-                    title="Override status"
+                    title="Override Status"
                   >
                     {KITCHEN_STATUSES.map((st) => (
                       <option key={st} value={st}>{STATUS_LABEL[st]}</option>
@@ -502,7 +535,7 @@ export function OrdersBoard({ showStats = false }: { showStats?: boolean }) {
                     href={`/orders/${o.id}/label`}
                     target="_blank"
                     className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full border border-border px-3 py-2 text-xs hover:bg-muted"
-                    title="Print delivery label with QR"
+                    title="Print Delivery Label With QR"
                   >
                     <Printer className="h-3.5 w-3.5" /> Label
                   </Link>
@@ -515,12 +548,33 @@ export function OrdersBoard({ showStats = false }: { showStats?: boolean }) {
                       <FileText className="h-3.5 w-3.5" /> Invoice
                     </Link>
                   )}
+                  {showStats && (
+                    <button
+                      onClick={() => setDeleting(o)}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-full border border-border px-3 py-2 text-xs text-destructive hover:border-destructive/40 hover:bg-destructive/10"
+                      aria-label={`Delete order #${o.id.slice(-6).toUpperCase()}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> Delete
+                    </button>
+                  )}
                 </div>
               </div>
             );
           })
         )}
       </div>
+
+      {deleting && (
+        <DeleteOrderDialog
+          order={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={(id) => {
+            setDeleting(null);
+            setOrders((prev) => prev.filter((x) => x.id !== id));
+            void load();
+          }}
+        />
+      )}
 
       {cameraOpen && (
         <CameraScanner continuous onCode={(code) => scanAdvance(code, { banner: false })} onClose={() => setCameraOpen(false)} />
@@ -568,7 +622,7 @@ function PaymentActions({ o, onChanged }: { o: OrderDTO; onChanged: () => void }
   const awaiting =
     (o.paymentStatus === "UNPAID" || o.paymentStatus === "FAILED") && o.status !== "CANCELLED" && onlineDue > 0 && o.paymentMethod !== "manual" && o.source !== "subscription";
   const paidOnline = o.paymentStatus === "PAID" || o.paymentStatus === "PARTIAL";
-  const refundable = paidOnline && (!o.refundStatus || o.refundStatus === "FAILED");
+  const refundable = paidOnline && (o.paymentStatus === "PARTIAL" ? (o.codConfirmPaid ?? onlineDue) : onlineDue) > 0 && (!o.refundStatus || o.refundStatus === "FAILED");
   const viaGateway = !!(o.cashfreePaymentId || o.razorpayPaymentId);
   const amount = o.paymentStatus === "PARTIAL" ? (o.codConfirmPaid ?? onlineDue) : onlineDue;
   if (!awaiting && !refundable) return null;

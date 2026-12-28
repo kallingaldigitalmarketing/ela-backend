@@ -197,6 +197,7 @@ model Order {
   updatedAt DateTime @updatedAt
 
   notifications OrderNotification[]
+  receipts      OrderPayment[]
 
   @@unique([subscriptionId, deliveryDate])
   @@index([status])
@@ -721,7 +722,7 @@ model WaOrderDraft {
 /// WHATSAPP_BUSINESS_ACCOUNT_ID) or added by hand. Only APPROVED ones are sent;
 /// they are the only messages WhatsApp delivers outside the 24-hour window.
 model WaTemplate {
-  id              String   @id @default(cuid())
+  id              String       @id @default(cuid())
   name            String
   language        String
   /// MARKETING | UTILITY | AUTHENTICATION
@@ -729,15 +730,15 @@ model WaTemplate {
   /// APPROVED | PENDING | REJECTED | PAUSED | DISABLED | … (as Meta reports it)
   status          String
   /// POSITIONAL ({{1}}) or NAMED ({{first_name}})
-  parameterFormat String   @default("POSITIONAL")
+  parameterFormat String       @default("POSITIONAL")
   /// The template's components exactly as Meta returns them.
   components      Json
   /// meta = synced · manual = added in Admin
-  source          String   @default("meta")
+  source          String       @default("meta")
   metaId          String?
-  syncedAt        DateTime @default(now())
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  syncedAt        DateTime     @default(now())
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
   campaigns       WaCampaign[]
 
   @@unique([name, language])
@@ -849,4 +850,209 @@ model AiSetting {
   /// Extra guidance for the assistant: FAQs, tone, today's specials.
   instructions  String?
   updatedAt     DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Accounting (double-entry books). Amounts here are whole PAISE.
+//
+// Sales are not copied into the books: the entries for orders, gateway
+// payments, refunds and membership charges are worked out from the orders
+// themselves (src/lib/accounting/ledger.ts), so the books can never disagree
+// with the order board. Only what the software cannot know on its own is
+// stored: money received by hand, expenses, bills, transfers and journals.
+// ---------------------------------------------------------------------------
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  COGS
+  EXPENSE
+}
+
+/// Chart of accounts. `key` marks the accounts the software posts to by itself;
+/// those can be renamed but never deleted.
+model Account {
+  id          String      @id @default(cuid())
+  key         String?     @unique
+  code        String      @unique
+  name        String      @unique
+  type        AccountType
+  /// Cash, bank and gateway accounts: money can be received into / paid from them.
+  isMoney     Boolean     @default(false)
+  description String?
+  active      Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  receipts     OrderPayment[]
+  expenses     Expense[]      @relation("expenseAccount")
+  expensesPaid Expense[]      @relation("expensePaidFrom")
+  billLines    BillLine[]
+  billPayments BillPayment[]
+  journalLines JournalLine[]
+}
+
+/// Money received by hand against an order's invoice (cash on delivery, UPI to
+/// the bank, …). Gateway payments are on the order itself.
+model OrderPayment {
+  id        String   @id @default(cuid())
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId   String
+  date      DateTime @db.Date
+  amount    Int
+  account   Account  @relation(fields: [accountId], references: [id])
+  accountId String
+  /// Cash | UPI | Bank transfer | Card | Cheque
+  mode      String   @default("Cash")
+  reference String?
+  createdBy String?
+  createdAt DateTime @default(now())
+
+  @@index([orderId])
+  @@index([date])
+}
+
+model Vendor {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  phone     String?
+  email     String?
+  gstin     String?
+  address   String?
+  notes     String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  expenses Expense[]
+  bills    Bill[]
+}
+
+/// Money spent and paid at once.
+model Expense {
+  id         String   @id @default(cuid())
+  date       DateTime @db.Date
+  account    Account  @relation("expenseAccount", fields: [accountId], references: [id])
+  accountId  String
+  paidFrom   Account  @relation("expensePaidFrom", fields: [paidFromId], references: [id])
+  paidFromId String
+  vendor     Vendor?  @relation(fields: [vendorId], references: [id])
+  vendorId   String?
+  /// Total paid, including tax.
+  amount     Int
+  taxAmount  Int      @default(0)
+  /// Whether the tax counts as input credit (kept as it was when recorded).
+  taxClaimed Boolean  @default(false)
+  reference  String?
+  notes      String?
+  receiptUrl String?
+  createdBy  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([date])
+}
+
+/// A vendor's invoice, paid now or later.
+model Bill {
+  id         String   @id @default(cuid())
+  vendor     Vendor   @relation(fields: [vendorId], references: [id])
+  vendorId   String
+  billNo     String
+  date       DateTime @db.Date
+  dueDate    DateTime @db.Date
+  /// Total payable, including tax.
+  total      Int
+  taxAmount  Int      @default(0)
+  taxClaimed Boolean  @default(false)
+  notes      String?
+  receiptUrl String?
+  createdBy  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  lines    BillLine[]
+  payments BillPayment[]
+
+  @@unique([vendorId, billNo])
+  @@index([date])
+}
+
+model BillLine {
+  id          String  @id @default(cuid())
+  bill        Bill    @relation(fields: [billId], references: [id], onDelete: Cascade)
+  billId      String
+  account     Account @relation(fields: [accountId], references: [id])
+  accountId   String
+  description String  @default("")
+  /// Before tax.
+  amount      Int
+
+  @@index([billId])
+}
+
+model BillPayment {
+  id        String   @id @default(cuid())
+  bill      Bill     @relation(fields: [billId], references: [id], onDelete: Cascade)
+  billId    String
+  date      DateTime @db.Date
+  amount    Int
+  account   Account  @relation(fields: [accountId], references: [id])
+  accountId String
+  reference String?
+  createdBy String?
+  createdAt DateTime @default(now())
+
+  @@index([billId])
+  @@index([date])
+}
+
+enum JournalKind {
+  MANUAL
+  TRANSFER // money moved between own accounts, e.g. a gateway payout to the bank
+}
+
+model JournalEntry {
+  id        String        @id @default(cuid())
+  number    String        @unique
+  kind      JournalKind   @default(MANUAL)
+  date      DateTime      @db.Date
+  reference String?
+  notes     String
+  createdBy String?
+  createdAt DateTime      @default(now())
+  lines     JournalLine[]
+
+  @@index([date])
+}
+
+model JournalLine {
+  id          String       @id @default(cuid())
+  journal     JournalEntry @relation(fields: [journalId], references: [id], onDelete: Cascade)
+  journalId   String
+  account     Account      @relation(fields: [accountId], references: [id])
+  accountId   String
+  description String?
+  debit       Int          @default(0)
+  credit      Int          @default(0)
+
+  @@index([journalId])
+}
+
+/// Accounting preferences. A single row.
+model AccountingSetting {
+  id            Int       @id @default(1)
+  gstRegistered Boolean   @default(false)
+  gstin         String?
+  legalName     String?
+  /// Menu prices already include this GST; it applies to invoices dated from gstFrom.
+  gstRate       Float     @default(5)
+  gstFrom       DateTime? @db.Date
+  /// Restaurants charging 5% can't claim input credit, so this starts off.
+  claimInputTax Boolean   @default(false)
+  /// Nothing dated on or before this day can be added, changed or deleted.
+  lockDate      DateTime? @db.Date
+  updatedAt     DateTime  @updatedAt
 }

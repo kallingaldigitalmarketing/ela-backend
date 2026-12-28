@@ -1,12 +1,13 @@
-"use client";
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { AccountingDashboard } from "@/components/staff/accounting/Dashboard";
 
-import { StaffShell } from "@/components/staff/StaffShell";
-import { AccountsBoard } from "@/components/staff/AccountsBoard";
+export const metadata: Metadata = { title: "Accounting" };
 
-export default function AdminAccountsPage() {
+export default function Page() {
   return (
-    <StaffShell allow={["admin"]}>
-      <AccountsBoard />
-    </StaffShell>
+    <Suspense>
+      <AccountingDashboard />
+    </Suspense>
   );
 }

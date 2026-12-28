@@ -98,7 +98,7 @@ export function OrderAlertSettings() {
           <BellRing className="h-5 w-5" />
         </div>
         <div>
-          <div className="font-medium text-foreground">New-order alert</div>
+          <div className="font-medium text-foreground">New-Order Alert</div>
           <div className="text-xs text-muted-foreground">Sound + full-screen green alert on admin and kitchen screens.</div>
         </div>
       </div>
@@ -111,7 +111,7 @@ export function OrderAlertSettings() {
             <div className="text-xs text-muted-foreground">Sound</div>
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
               <span className="inline-flex min-h-10 items-center rounded-xl bg-muted px-3 py-2 text-sm text-foreground">
-                {cfg.customSound ? cfg.customSound.name : "Built-in chime"}
+                {cfg.customSound ? cfg.customSound.name : "Built-In Chime"}
               </span>
               <button onClick={preview} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-sm hover:bg-muted">
                 <Play className="h-4 w-4" /> Play
@@ -144,7 +144,7 @@ export function OrderAlertSettings() {
           </div>
 
           <div>
-            <div className="text-xs text-muted-foreground">Full-screen alert stays up for</div>
+            <div className="text-xs text-muted-foreground">Full-Screen Alert Stays Up For</div>
             <div className="mt-1.5 flex flex-wrap gap-2">
               {DURATIONS.map((n) => (
                 <button
@@ -154,7 +154,7 @@ export function OrderAlertSettings() {
                   aria-pressed={cfg.seconds === n}
                   className={`min-h-10 min-w-12 rounded-xl px-3 py-2 text-sm ${cfg.seconds === n ? "bg-forest text-white" : "border border-border hover:bg-muted"}`}
                 >
-                  {n}s
+                  <span className="normal-case">{n}s</span>
                 </button>
               ))}
             </div>

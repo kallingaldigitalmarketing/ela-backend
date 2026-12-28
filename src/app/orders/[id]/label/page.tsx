@@ -16,7 +16,7 @@ export default async function LabelPage({ params }: { params: Promise<{ id: stri
   if (!s) redirect(`/staff/login`);
   if (s.role === "customer") redirect("/orders");
 
-  const order = await prisma.order.findUnique({ where: { id }, include: { items: true, deliverySlot: true } });
+  const order = await prisma.order.findUnique({ where: { id }, include: { items: true, deliverySlot: true, receipts: true } });
   if (!order) notFound();
 
   const back = (
