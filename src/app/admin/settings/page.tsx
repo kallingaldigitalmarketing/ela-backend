@@ -7,6 +7,7 @@ import { WhatsAppNotifySettings } from "@/components/staff/WhatsAppNotifySetting
 import { AiSettings } from "@/components/staff/AiSettings";
 import { CodSettings } from "@/components/staff/CodSettings";
 import { PaymentSettings } from "@/components/staff/PaymentSettings";
+import { ClearRecords } from "@/components/staff/ClearRecords";
 import { WhatsAppOrderingSettings } from "@/components/staff/WhatsAppOrderingSettings";
 
 export default function AdminSettingsPage() {
@@ -22,6 +23,7 @@ export default function AdminSettingsPage() {
         <PaymentSettings />
         <CodSettings />
         <AiSettings />
+        <ClearRecords />
       </div>
     </StaffShell>
   );

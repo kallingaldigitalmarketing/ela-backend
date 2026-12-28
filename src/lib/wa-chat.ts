@@ -6,7 +6,7 @@ import { interactiveText, markRead, sendWhatsApp, whatsappConfigured, type Inter
 import type { TemplatePreview } from "./wa-template-utils";
 import { explainWhatsAppError } from "./order-notify";
 import { resolveProvider } from "./ai/config";
-import { askAssistant, buildPrompt, customerContext, inventedAmounts, type AssistantAnswer } from "./ai/assistant";
+import { askAssistant, buildPrompt, customerContext, guardPrices, type AssistantAnswer } from "./ai/assistant";
 import { applyIntent, intentFromReply, orderingFacts, textIntent, type OrderIntent } from "./wa-order/flow";
 import { withLead } from "./wa-order/messages";
 
@@ -352,22 +352,17 @@ export async function aiReply(conversationId: string, triggerMessageId: string):
     const now = await prisma.waConversation.findUniqueOrThrow({ where: { id: conversationId } });
     if (now.mode !== "AI") return stopTyping(conversationId);
 
-    // Never let a made-up price reach the customer (spec #9): drop the text
-    // and let the menu, with its real prices, answer instead.
-    const invented = inventedAmounts(answer.reply, turns[0].content);
-    if (invented.length) {
+    const guarded = guardPrices(answer, turns[0].content, ordering);
+    if (guarded.invented.length) {
       await audit({
         actor: { type: "ai", label: resolved.provider.label },
         action: "ai.price_blocked",
         entityType: "conversation",
         entityId: conversationId,
-        summary: `The AI's reply quoted a price that isn't on the menu (₹${invented.join(", ₹")}) — replaced with the live menu`,
-        metadata: { reply: answer.reply, invented },
+        summary: `The AI's reply quoted a price that isn't on the menu (₹${guarded.invented.join(", ₹")}) — replaced with the live menu`,
+        metadata: { reply: answer.reply, invented: guarded.invented },
       });
-      answer = answer.handoff
-        ? { ...answer, reply: "Thanks for your message — a team member will reply here shortly." }
-        : { ...answer, reply: "Here's our menu with today's prices 👇", action: answer.action === "none" ? "show_menu" : answer.action };
-      if (!ordering && !answer.handoff) answer.reply = "Our team will confirm the exact price for you shortly.";
+      answer = guarded.answer;
     }
 
     if (answer.handoff) {

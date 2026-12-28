@@ -6,7 +6,7 @@ import { Loader2, Search } from "lucide-react";
 import { Modal } from "@/components/staff/Modal";
 import type { AccountType } from "@/lib/accounting/ledger";
 
-/** Shared pieces of the accounting screens. Amounts arrive in paise. */
+/** Shared pieces of the accounting, CRM and AI training screens. Accounting amounts arrive in paise. */
 
 export type AccountOption = { id: string; key: string | null; code: string; name: string; type: AccountType; isMoney: boolean };
 
@@ -23,14 +23,15 @@ export function amt(paise: number) {
 export const dmy = (d: string) => new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-IN", { timeZone: "UTC", day: "2-digit", month: "short", year: "numeric" });
 export const todayKey = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
+/** Calls an accounting endpoint, or any other when the address starts with "/". */
 export async function api<T = Record<string, unknown>>(path: string, method = "GET", body?: unknown): Promise<T> {
-  const res = await fetch(`/api/admin/accounting/${path}`, { method, cache: "no-store", ...(body !== undefined ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) });
+  const res = await fetch(path.startsWith("/") ? path : `/api/admin/accounting/${path}`, { method, cache: "no-store", ...(body !== undefined ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) });
   const d = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(d.error || "Something went wrong. Please try again.");
   return d as T;
 }
 
-/** Loads from an accounting endpoint; reloads when the address changes. The latest request wins. */
+/** Loads from an endpoint (see `api`); reloads when the address changes. The latest request wins. */
 export function useApi<T>(path: string | null, delay = 0) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);

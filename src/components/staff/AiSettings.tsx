@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Sparkles, Loader2, Save, KeyRound, PlugZap, ShieldCheck, Trash2 } from "lucide-react";
 
@@ -268,6 +269,12 @@ export function AiSettings() {
         )}
         {test && <span className={`text-xs ${test.ok ? "text-green-700" : "text-destructive"}`}>{test.text}</span>}
       </div>
+
+      <p className="mt-4 text-sm">
+        <Link href="/admin/ai-training" className="font-medium text-forest hover:underline">
+          Teach It Your Answers In AI Training →
+        </Link>
+      </p>
 
       <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">
         The assistant only sees the menu, delivery rules and the one customer&apos;s own orders, membership and tickets — never anyone

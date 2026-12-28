@@ -784,15 +784,15 @@ function ContextPanel({ ctx, conv }: { ctx: Context; conv: Conversation }) {
             <div className="text-xs text-muted-foreground">Customer since {ist(ctx.customer.since, { day: "numeric", month: "short", year: "numeric" })}</div>
             {ctx.customer.address && <div className="text-xs text-muted-foreground">{ctx.customer.address}</div>}
             {ctx.customer.notes && <div className="mt-2 rounded-lg bg-gold/10 px-2.5 py-2 text-xs text-foreground">Staff note: {ctx.customer.notes}</div>}
-            <Link href="/admin/crm" className="inline-block pt-1 text-xs font-medium text-forest hover:underline">
-              Open in Customers →
-            </Link>
           </div>
         ) : (
           <p className="mt-1.5 text-xs text-muted-foreground">
             Not a registered customer{conv.profileName ? ` (WhatsApp name: ${conv.profileName})` : ""}. No orders are linked to this number.
           </p>
         )}
+        <Link href={`/admin/crm/${conv.phone}`} className="inline-block pt-1.5 text-xs font-medium text-forest hover:underline">
+          Full History In CRM →
+        </Link>
       </div>
 
       {ctx.subscription && (

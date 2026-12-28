@@ -44,7 +44,7 @@ export async function POST(req: Request) {
 
   const customer = await prisma.customer.upsert({
     where: { phone },
-    update: { lastLoginAt: new Date(), ...(body.name ? { name: body.name } : {}) },
+    update: { source: "signup", lastLoginAt: new Date(), ...(body.name ? { name: body.name } : {}) },
     create: { phone, name: body.name || null, lastLoginAt: new Date() },
   });
 

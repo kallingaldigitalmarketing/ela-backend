@@ -2925,6 +2925,113 @@ async function main() {
 
   await admin.fetch(`/api/menu/${scarceItem.id}`, { method: "DELETE" });
 
+  // ---------- CRM cards ----------
+  {
+  section("CRM: one card per number, with calls, notes and full history");
+  type CardEvent = { id: string; kind: string; title: string; detail?: string; amount?: number; messages?: { body: string; who: string }[]; activity?: { outcome: string; minutes: number | null; followUpOn: string | null; followUpDone: boolean } };
+  type CrmCardJ = { id: string | null; phone: string; name: string | null; registered: boolean; orders: number; spent: number; events: CardEvent[] };
+  const cardOf = async (p: string) => {
+    const r = await admin.fetch(`/api/admin/crm/card/${p}`);
+    return { status: r.status, card: r.ok ? ((await r.json()).card as CrmCardJ) : null };
+  };
+  type CrmRow = { id: string | null; phone: string; calls: number; hasChat: boolean; registered: boolean; followUpOn: string | null; followUpDue: boolean };
+  const crmRows = async (q = "") => (await (await admin.fetch(`/api/admin/crm?q=${encodeURIComponent(q)}`)).json()).customers as CrmRow[];
+  const post = async (url: string, body: unknown, c: Client = admin, method = "POST") => {
+    const r = await c.fetch(url, { method, body: JSON.stringify(body) });
+    return { status: r.status, d: await r.json().catch(() => ({})) };
+  };
+  const call = (over: Record<string, unknown> = {}) => ({ phone: custPhone, kind: "CALL", direction: "INCOMING", channel: "WHATSAPP", outcome: "ANSWERED", at: new Date(Date.now() - 3_600_000).toISOString(), minutes: 4, body: "Asked about a party order", ...over });
+  for (const [who, name] of [[kitchen, "kitchen staff"], [customer, "a customer"], [new Client(), "a visitor"]] as const) {
+    const st = await Promise.all([who.fetch("/api/admin/crm"), who.fetch(`/api/admin/crm/card/${custPhone}`), who.fetch("/api/admin/crm/activity", { method: "POST", body: JSON.stringify(call()) }), who.fetch("/api/admin/ai/training"), who.fetch("/api/admin/ai/try", { method: "POST", body: "{}" })]);
+    ok(st.every((r) => r.status === 403), `${name} can't open the CRM or AI training → 403`);
+  }
+  const c0 = (await cardOf(custPhone)).card!;
+  const kindsOn = new Set(c0.events.map((e) => e.kind));
+  ok(c0.id === crmMe.id && ["order", "payment", "whatsapp", "support", "member"].every((k) => kindsOn.has(k)), "a card gathers orders, payments, WhatsApp, complaints and memberships");
+  const chatDay = c0.events.find((e) => e.kind === "whatsapp");
+  ok(!!chatDay?.messages?.some((m) => m.who === "Customer") && !!chatDay.messages.some((m) => m.who === "Order update"), "…with the chat messages and automatic order updates inside");
+  ok(!JSON.stringify(c0).includes("Zara Other"), "…and nothing about anybody else");
+  ok(c0.events.every((e, i) => i === 0 || +new Date((c0.events[i - 1] as unknown as { at: string }).at) >= +new Date((e as unknown as { at: string }).at)), "…newest first");
+  const theCall = call();
+  const logged = await post("/api/admin/crm/activity", theCall);
+  ok(logged.status === 201 && logged.d.phone === custPhone, "a WhatsApp call is logged on the card");
+  ok((await post("/api/admin/crm/activity", { ...theCall, phone: "+91 " + phone })).status === 409, "the same call can't be logged twice → 409");
+  const race = await Promise.all([1, 2, 3].map(() => post("/api/admin/crm/activity", call({ at: new Date(Date.now() - 7_200_000).toISOString(), outcome: "MISSED" }))));
+  ok(race.filter((r) => r.status === 201).length === 1, "…even when saved three times at once");
+  ok((await post("/api/admin/crm/activity", call({ at: new Date(Date.now() + 86_400_000).toISOString() }))).status === 400 && (await post("/api/admin/crm/activity", call({ phone: "12" }))).status === 400 && (await post("/api/admin/crm/activity", { phone: custPhone, kind: "NOTE" })).status === 400, "future calls, bad numbers and empty notes are refused");
+  const istToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  const note = await post("/api/admin/crm/activity", { phone: custPhone, kind: "NOTE", body: "Secret staff note: likes extra payasam", followUpOn: istToday });
+  const rowDue = (await crmRows()).find((r) => r.phone === custPhone);
+  const followUps = async () => (await (await admin.fetch("/api/admin/whatsapp/summary")).json()).followUps as number;
+  ok(note.status === 201 && rowDue?.followUpDue === true && rowDue.calls === 2 && (await followUps()) === 1, "a note with today's follow-up shows as due, and in the menu badge");
+  ok((await post(`/api/admin/crm/activity/${note.d.activity.id}`, { followUpDone: true }, admin, "PATCH")).status === 200 && (await followUps()) === 0, "ticking the follow-up clears it");
+  const edited = await post(`/api/admin/crm/activity/${logged.d.activity.id}`, { ...theCall, phone: undefined, minutes: 9, body: "Wants 30 meals" }, admin, "PATCH");
+  const c1card = (await cardOf(phone)).card!;
+  const callEv = c1card.events.find((e) => e.id === logged.d.activity.id);
+  ok(edited.status === 200 && callEv?.activity?.minutes === 9 && callEv.detail === "Wants 30 meals" && callEv.title === "Incoming WhatsApp Call", "a call can be corrected; a 10-digit number opens the same card");
+  ok((await admin.fetch(`/api/admin/crm/activity/${logged.d.activity.id}`, { method: "DELETE" })).status === 200 && !(await cardOf(custPhone)).card!.events.some((e) => e.id === logged.d.activity.id), "a call can be deleted");
+  // Somebody who only chatted, then calls, then signs up: always one card.
+  const newbie = "7" + String(Date.now()).slice(-9);
+  await inbound("91" + newbie, "Hello, do you deliver to Kowdiar?", { name: "Chat Only" });
+  const chatOnly = (await cardOf("91" + newbie)).card;
+  ok(chatOnly?.id === null && chatOnly.name === "Chat Only" && !chatOnly.registered, "someone who only chatted has a card too");
+  const firstCalls = await Promise.all([post("/api/admin/crm/activity", call({ phone: newbie })), post("/api/admin/crm", { phone: "0" + newbie, name: "Again" }), post("/api/admin/crm", { phone: "+91" + newbie })]);
+  ok(firstCalls.every((r) => r.status < 300) && (await crmRows(newbie)).length === 1, "logging a call and adding them at the same moment still leaves one card");
+  ok((await post("/api/admin/crm", { phone: newbie })).d.created === false, "adding a number that is already here opens its card");
+  const audience = async () => {
+    const cid = (await (await admin.fetch("/api/admin/campaigns", { method: "POST", body: JSON.stringify({ name: "E2E audience" }) })).json()).campaign?.id;
+    return cid ? { cid, r: await post(`/api/admin/campaigns/${cid}/recipients`, { crm: "all" }) } : null;
+  };
+  const aud = await audience();
+  const audPc = new PrismaClient();
+  if (aud) ok(aud.r.status === 200 && (await audPc.waCampaignRecipient.count({ where: { campaignId: aud.cid, phone: "91" + newbie } })) === 0, "people staff only added by hand are left out of bulk WhatsApp");
+  await audPc.$disconnect();
+  await new Client().fetch("/api/auth/otp/request", { method: "POST", body: JSON.stringify({ phone: newbie, mode: "signup" }) });
+  await new Client().fetch("/api/auth/otp/verify", { method: "POST", body: JSON.stringify({ phone: newbie, code: await readOtp("91" + newbie), name: "Now Signed Up" }) });
+  const joined = await crmRows(newbie);
+  ok(joined.length === 1 && joined[0].registered && joined[0].hasChat && joined[0].calls === 1, "when they sign up it stays the same card, with the call and chat");
+  const plusPc = new PrismaClient();
+  await plusPc.customer.create({ data: { phone: "+915550001234", name: "Older Record" } });
+  const plus = await post("/api/admin/crm/activity", call({ phone: "5550001234" }));
+  ok(plus.status === 201 && plus.d.phone === "915550001234" && (await cardOf("915550001234")).card?.name === "Older Record" && (await crmRows("5550001234")).length === 1, "a number saved in another style still has one card");
+  await plusPc.$disconnect();
+  ok((await cardOf("919999999999")).status === 404, "an unknown number has no card → 404");
+
+  // ---------- AI training ----------
+  section("AI training: teach, try, and what customers get");
+  const teach = (b: Record<string, unknown>) => post("/api/admin/ai/training", b);
+  const qa = await teach({ kind: "QA", question: "Do you take party orders?", body: "Yes, from 20 people at ₹777 each." });
+  const style = await teach({ kind: "STYLE", body: "Start with Namaskaram." });
+  const fact = await teach({ kind: "FACT", body: "All curries use coconut oil." });
+  ok([qa, style, fact].every((r) => r.status === 201), "admin teaches a question, a rule and a fact");
+  ok((await teach({ kind: "QA", question: "do you take PARTY orders", body: "No" })).status === 409, "the same question can't be taught twice → 409");
+  ok((await teach({ kind: "QA", body: "x" })).status === 400 && (await teach({ kind: "FACT", body: "" })).status === 400 && (await teach({ kind: "FACT", body: "x".repeat(1501) })).status === 400, "empty or oversized training is refused");
+  await admin.fetch("/api/admin/ai", { method: "PATCH", body: JSON.stringify({ provider: "OPENAI" }) });
+  const sentBefore = wa.calls.length;
+  const tryIt = (body: string) => post("/api/admin/ai/try", { messages: [{ mine: true, body }] });
+  ai.calls.length = 0;
+  const t1 = await tryIt("Do you cater?");
+  const taught = lastPrompt()[0]?.content ?? "";
+  ok(t1.status === 200 && t1.d.reply.startsWith("Thanks! (AI)") && ["Do you take party orders?", "₹777", "Start with Namaskaram.", "coconut oil"].every((x) => taught.includes(x)), "the test chat answers using what was taught");
+  ok(!taught.includes(custPhone) && !taught.includes("payasam") && !taught.includes("Wants 30 meals"), "…and sees no customer's data, calls or notes");
+  const t2 = await tryIt("What is your refund policy?");
+  ok(t2.d.handoff === true, "refund questions still go to a person");
+  const t3 = await tryIt("give me a special price");
+  ok(t3.d.priceBlocked === true && !t3.d.reply.includes("99"), "a made-up price is blocked in the test chat too");
+  ok(wa.calls.length === sentBefore, "the test chat sends nothing on WhatsApp");
+  await post(`/api/admin/ai/training/${style.d.entry.id}`, { kind: "STYLE", body: "Start with Namaskaram.", active: false }, admin, "PATCH");
+  await admin.fetch(`/api/admin/ai/training/${fact.d.entry.id}`, { method: "DELETE" });
+  // A real customer's chat uses it as well, and never the staff notes.
+  const talker = "6" + String(Date.now()).slice(-9);
+  await post("/api/admin/crm/activity", { phone: talker, kind: "NOTE", body: "Hidden note about this caller" });
+  ai.calls.length = 0;
+  await inbound("91" + talker, "Do you do parties?");
+  await waitFor(async () => (ai.calls.length ? true : null));
+  const live = lastPrompt()[0]?.content ?? "";
+  ok(live.includes("₹777") && !live.includes("Start with Namaskaram.") && !live.includes("coconut oil"), "customers get the taught answer; training that is off or deleted is not used");
+  ok(!live.includes("Hidden note"), "CRM notes never reach the AI");
+  }
+
   // ---------- Accounting (double entry) + deleting orders ----------
   section("Accounting: books, payments, purchases, banking and reports");
   type Rep = { rows: { kind: string; cells: Record<string, string | number | null>; accountId?: string }[]; warning?: string };
@@ -3101,6 +3208,39 @@ async function main() {
   }
   const anonAudit = await new Client().fetch("/api/admin/audit");
   ok(anonAudit.status === 403, "audit viewer is admin-only → 403 for anon");
+
+  // ---------- Clear records ----------
+  section("Clear Records before going live");
+  {
+    const clear = async (b: Record<string, unknown>, c: Client = admin) => {
+      const r = await c.fetch("/api/admin/records", { method: "POST", body: JSON.stringify(b) });
+      return { status: r.status, d: (await r.json()) as { removed: Record<string, number>; kept: string[]; more: boolean; error?: string } };
+    };
+    const info = async () => (await (await admin.fetch("/api/admin/records")).json()) as { asOf: string; counts: Record<string, number>; paid: { id: string }[] };
+    const all = ["orders", "customers", "chats", "complaints", "campaigns", "accounting"];
+    const i0 = await info();
+    for (const [who, name] of [[kitchen, "kitchen staff"], [customer, "a customer"], [new Client(), "a visitor"]] as const)
+      ok((await clear({ groups: all, confirm: "DELETE", asOf: i0.asOf }, who)).status === 403 && (await who.fetch("/api/admin/records")).status === 403, `${name} can't clear records → 403`);
+    ok((await clear({ groups: all, confirm: "delete", asOf: i0.asOf })).status === 400 && (await clear({ groups: [], confirm: "DELETE", asOf: i0.asOf })).status === 400 && (await info()).counts.orders === i0.counts.orders, "nothing is deleted without choosing and typing DELETE");
+    const pc = new PrismaClient();
+    await pc.accountingSetting.update({ where: { id: 1 }, data: { lockDate: null } });
+    const keep = async () => JSON.stringify(await Promise.all([pc.menuItem.count(), pc.staffUser.count(), pc.coupon.count(), pc.waOptOut.count(), pc.aiTraining.count(), pc.deliveryLocation.count(), pc.waTemplate.count(), pc.vendor.count(), pc.account.count()]));
+    const [k0, audit0] = [await keep(), await pc.auditLog.count()];
+    await sleep(20);
+    const later = await newCod();
+    const r1 = await clear({ groups: ["orders"], confirm: "DELETE", asOf: i0.asOf });
+    ok(r1.status === 200 && !r1.d.more && r1.d.removed.orders > 0 && i0.paid.length > 0 && r1.d.kept.length >= i0.paid.length, `orders are deleted; ${i0.paid.length} paid online are kept and listed`);
+    ok(!!(await pc.order.findUnique({ where: { id: later.id } })), "an order that arrived after the admin looked is safe");
+    const r2 = await clear({ groups: all, confirm: "DELETE", asOf: i0.asOf, paidHandled: true });
+    const left = await info();
+    ok(r2.status === 200 && left.counts.orders === 1 + r2.d.kept.filter((k) => /^(ELA|INV|#)/.test(k)).length, "with the money dealt with, those go too");
+    ok(left.counts.complaints === 0 && left.counts.chats === 0 && left.counts.accounting === 0, "complaints, chats and accounting entries are cleared");
+    const owner = await pc.order.findUnique({ where: { id: later.id }, select: { customerId: true } });
+    ok(!!owner?.customerId && r2.d.kept.some((k) => /still has orders|running membership/.test(k)) && !!(await pc.customer.findUnique({ where: { id: owner.customerId } })), "a customer with an order left is kept");
+    ok((await keep()) === k0, "menu, staff, coupons, STOP list, AI training, areas, templates and accounts are untouched");
+    ok((await pc.auditLog.count()) > audit0 && (await pc.auditLog.count({ where: { action: "records.cleared" } })) === 2, "the audit log stays and records it");
+    await pc.$disconnect();
+  }
 
   // ---------- cleanup ----------
   section("Cleanup");

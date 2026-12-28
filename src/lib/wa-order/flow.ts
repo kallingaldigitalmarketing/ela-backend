@@ -413,7 +413,7 @@ async function pay(ctx: Ctx, method: "online" | "cod"): Promise<ui.Out[]> {
   const customer = await prisma.customer.upsert({
     where: { phone: ctx.conv.phone },
     create: { phone: ctx.conv.phone, name },
-    update: ctx.customer?.name ? {} : { name },
+    update: { source: "signup", ...(ctx.customer?.name ? {} : { name }) },
   });
   if (ctx.conv.customerId !== customer.id) await prisma.waConversation.update({ where: { id: ctx.conv.id }, data: { customerId: customer.id } });
 

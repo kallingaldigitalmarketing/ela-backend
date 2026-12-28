@@ -11,7 +11,7 @@ import { ADMIN_NAV, findActive, KITCHEN_NAV, PHONE_TABS, type NavGroup, type Nav
 
 /**
  * Counts that need an admin's eye, shown on the nav: WhatsApp chats waiting for
- * a person, and WhatsApp order updates that failed in the last day.
+ * a person, CRM follow-ups due, and WhatsApp order updates that failed in the last day.
  */
 function useNavBadges(enabled: boolean): Record<string, number> {
   const [badges, setBadges] = useState<Record<string, number>>({});
@@ -27,6 +27,7 @@ function useNavBadges(enabled: boolean): Record<string, number> {
         if (!alive) return;
         setBadges({
           "/admin/whatsapp": (chat?.attention ?? 0) + (chat?.waitingOnStaff ?? 0),
+          "/admin/crm": chat?.followUps ?? 0,
           "/admin/notifications": notes?.failed24h ?? 0,
         });
       } catch {}
