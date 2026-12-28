@@ -211,11 +211,11 @@ export function CouponManager() {
                   Code: <span className="font-mono font-semibold">{draft.code}</span>
                 </div>
               ) : (
-                <Field label="Coupon code" value={draft.code} onChange={(v) => setDraft({ ...draft, code: v.toUpperCase() })} placeholder="WELCOME10" mono />
+                <Field label="Coupon Code" value={draft.code} onChange={(v) => setDraft({ ...draft, code: v.toUpperCase() })} placeholder="WELCOME10" mono />
               )}
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="text-xs text-muted-foreground">Discount type</span>
+                  <span className="text-xs text-muted-foreground">Discount Type</span>
                   <select value={draft.discountType} onChange={(e) => setDraft({ ...draft, discountType: e.target.value as "PERCENT" | "FIXED" })} className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm">
                     <option value="PERCENT">Percentage</option>
                     <option value="FIXED">Fixed ₹</option>
@@ -232,7 +232,7 @@ export function CouponManager() {
                 )}
               </div>
               <div className="grid grid-cols-3 gap-3">
-                <Field label="Usage limit" type="number" value={draft.usageLimit} onChange={(v) => setDraft({ ...draft, usageLimit: v })} placeholder="∞" />
+                <Field label="Usage Limit" type="number" value={draft.usageLimit} onChange={(v) => setDraft({ ...draft, usageLimit: v })} placeholder="∞" />
                 <Field label="Starts" type="date" value={draft.startsAt} onChange={(v) => setDraft({ ...draft, startsAt: v })} />
                 <Field label="Ends" type="date" value={draft.endsAt} onChange={(v) => setDraft({ ...draft, endsAt: v })} />
               </div>

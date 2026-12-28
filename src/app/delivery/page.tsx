@@ -16,7 +16,7 @@ const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 export default async function DeliveryPage() {
   const [info, facts] = await Promise.all([loadSiteInfo(), loadDeliveryFacts()]);
   return (
-    <PageLayout eyebrow="Delivery policy" title="How we get it to you." intro="Hot, on time and in packaging we're proud of." info={info}>
+    <PageLayout eyebrow="Delivery Policy" title="How we get it to you." intro="Hot, on time and in packaging we're proud of." info={info}>
       <h2>Where we deliver</h2>
       {facts && facts.areas.length > 0 ? (
         <>
@@ -84,7 +84,7 @@ export default async function DeliveryPage() {
       <h2>Missed or delayed deliveries</h2>
       <p>
         If your order runs more than 30 minutes late, we&apos;ll call you. If it doesn&apos;t arrive at all, we refund in
-        full — refer to our <Link href="/refund">Refund &amp; Cancellation policy</Link>.
+        full — refer to our <Link href="/refund">Refund &amp; Cancellation Policy</Link>.
       </p>
     </PageLayout>
   );

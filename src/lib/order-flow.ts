@@ -4,6 +4,8 @@ import { prisma } from "./db";
 import { audit, type AuditActor } from "./audit";
 import { notifyOrderStatus } from "./notify";
 import type { OrderStatus } from "./order-status";
+import { istDateKey } from "./delivery";
+import { lockDate } from "./accounting/guard";
 
 /** The fulfilment path, in order. PENDING (unpaid) and CANCELLED sit outside it. */
 export const FLOW: OrderStatus[] = ["PLACED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
@@ -73,6 +75,8 @@ export async function changeOrderStatus(opts: {
     return { changed: false, from, order };
   }
 
+  if (opts.to === "CANCELLED" || from === "CANCELLED") await assertCancellable(before);
+
   const res = await prisma.order.updateMany({
     where: { id: opts.orderId, status: from },
     data: { status: opts.to, statusChangedAt: new Date() },
@@ -97,4 +101,13 @@ export async function changeOrderStatus(opts: {
   after(() => notifyOrderStatus(order.id, from));
 
   return { changed: true, from, order };
+}
+
+/** Cancelling (or reopening) voids an invoice, which a closed accounting period can't take. */
+export async function assertCancellable(o: { invoiceNo: string | null; placedAt: Date | null; createdAt: Date }) {
+  if (!o.invoiceNo) return;
+  const lock = await lockDate();
+  if (lock && istDateKey(o.placedAt ?? o.createdAt) <= lock) {
+    throw new StatusChangeError("This order is in a locked accounting period, so it can't be cancelled or reopened.", 409);
+  }
 }

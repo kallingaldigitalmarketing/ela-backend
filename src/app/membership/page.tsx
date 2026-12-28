@@ -342,7 +342,7 @@ export default function MembershipPage() {
 
               {active.charges.length > 0 && (
                 <div className="mt-8 border-t border-gold/30 pt-5">
-                  <div className="text-xs uppercase tracking-wider text-muted-foreground">Payment history</div>
+                  <div className="text-xs uppercase tracking-wider text-muted-foreground">Payment History</div>
                   <div className="mt-2 space-y-1.5">
                     {active.charges.map((c) => (
                       <div key={c.id} className="flex justify-between text-sm">
@@ -422,7 +422,7 @@ export default function MembershipPage() {
           {/* Past memberships */}
           {subs.some((s) => s.status !== "ACTIVE") && (
             <div className="mt-12">
-              <div className="text-xs uppercase tracking-wider text-muted-foreground">Past memberships</div>
+              <div className="text-xs uppercase tracking-wider text-muted-foreground">Past Memberships</div>
               <div className="mt-3 space-y-2">
                 {subs.filter((s) => s.status !== "ACTIVE").map((s) => (
                   <div key={s.id} className="flex items-center justify-between rounded-2xl border border-border bg-card p-4 text-sm">
@@ -509,7 +509,7 @@ function MealSetup({ plan, onClose, onConfirm }: { plan: Plan; onClose: () => vo
         ) : (
           <div className="mt-5 space-y-4">
             <label className="block">
-              <span className="text-xs text-muted-foreground">Deliver to</span>
+              <span className="text-xs text-muted-foreground">Deliver To</span>
               <select value={locationId} onChange={(e) => setLocationId(e.target.value)} className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-3 text-sm">
                 <option value="">Choose your area</option>
                 {locations.map((l) => (
@@ -522,7 +522,7 @@ function MealSetup({ plan, onClose, onConfirm }: { plan: Plan; onClose: () => vo
 
             {slots.length > 0 && (
               <div>
-                <span className="text-xs text-muted-foreground">Delivery time</span>
+                <span className="text-xs text-muted-foreground">Delivery Time</span>
                 <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {slots.map((sl) => (
                     <button
@@ -541,7 +541,7 @@ function MealSetup({ plan, onClose, onConfirm }: { plan: Plan; onClose: () => vo
             )}
 
             <label className="block">
-              <span className="text-xs text-muted-foreground">First delivery</span>
+              <span className="text-xs text-muted-foreground">First Delivery</span>
               <select value={startDate} onChange={(e) => setStartDate(e.target.value)} className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-3 text-sm">
                 {dates.map((d) => (
                   <option key={d} value={d}>

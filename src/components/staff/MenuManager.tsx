@@ -158,7 +158,7 @@ export function MenuManager() {
                     <span className="absolute top-2 left-2 rounded-full bg-gold px-2 py-0.5 text-[11px] font-semibold text-charcoal">{m.discountPercent}% OFF</span>
                   )}
                   {soldOut && (
-                    <span className="absolute top-2 right-2 rounded-full bg-destructive px-2 py-0.5 text-[11px] font-semibold text-destructive-foreground">Sold out</span>
+                    <span className="absolute top-2 right-2 rounded-full bg-destructive px-2 py-0.5 text-[11px] font-semibold text-destructive-foreground">Sold Out</span>
                   )}
                 </div>
                 <div className="p-4">
@@ -174,7 +174,7 @@ export function MenuManager() {
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">Stock: {m.stock === null ? "Unlimited" : m.stock}</div>
                   <div className="mt-4 flex items-center gap-2">
-                    <button onClick={() => toggle(m)} className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs hover:bg-muted" title="Toggle visibility">
+                    <button onClick={() => toggle(m)} className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs hover:bg-muted" title="Toggle Visibility">
                       {m.available ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
                       {m.available ? "Visible" : "Hidden"}
                     </button>
@@ -229,10 +229,10 @@ export function MenuManager() {
               )}
               <div className="grid grid-cols-2 gap-3">
                 <Input label="Category" value={draft.category} onChange={(v) => setDraft({ ...draft, category: v })} />
-                <Input label="Tag (optional)" value={draft.tag} onChange={(v) => setDraft({ ...draft, tag: v })} />
+                <Input label="Tag (Optional)" value={draft.tag} onChange={(v) => setDraft({ ...draft, tag: v })} />
               </div>
               <Input
-                label="Serving (optional) — shown on the menu, website and to the WhatsApp assistant"
+                label="Serving (Optional) — shown on the menu, website and to the WhatsApp assistant"
                 value={draft.servingInfo}
                 onChange={(v) => setDraft({ ...draft, servingInfo: v })}
                 placeholder="e.g. Serves 1"
@@ -246,7 +246,7 @@ export function MenuManager() {
                     ))}
                   </select>
                 </label>
-                <Input label="Sort order" type="number" value={String(draft.sortOrder)} onChange={(v) => setDraft({ ...draft, sortOrder: Number(v) })} />
+                <Input label="Sort Order" type="number" value={String(draft.sortOrder)} onChange={(v) => setDraft({ ...draft, sortOrder: Number(v) })} />
               </div>
               <ImageField value={draft.imageUrl} onChange={(v) => setDraft({ ...draft, imageUrl: v })} />
               <label className="flex items-center gap-2 text-sm text-foreground">
@@ -292,7 +292,7 @@ function ImageField({ value, onChange }: { value: string; onChange: (v: string) 
 
   return (
     <div>
-      <span className="text-xs text-muted-foreground">Dish photo</span>
+      <span className="text-xs text-muted-foreground">Dish Photo</span>
       <div className="mt-1 flex items-center gap-3">
         <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-muted ring-1 ring-border">
           {value ? (

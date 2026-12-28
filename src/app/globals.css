@@ -128,6 +128,21 @@
     font-weight: 500;
     letter-spacing: -0.01em;
   }
+
+  /*
+   * Title Case: every word of a heading, button, table heading, field label
+   * and badge starts with a capital, however the text was typed. Sentences
+   * (descriptions, messages, wide "card" buttons) keep their own casing; use
+   * `normal-case` to opt out and `capitalize` to opt in.
+   */
+  h1, h2, h3, h4, th, dt, legend, button, summary, select, nav a,
+  a[class*="rounded-full"], span[class*="rounded-full"],
+  label > span:first-child {
+    text-transform: capitalize;
+  }
+  button.text-left, button[role="switch"], button p, .sentence, .sentence * {
+    text-transform: none;
+  }
 }
 
 @utility text-balance {

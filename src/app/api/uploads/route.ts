@@ -28,6 +28,7 @@ const AUDIO_TYPES = [
  * POST /api/uploads — multipart file upload.
  *   kind=menu   → admin only, images only (dish photos)
  *   kind=ticket → logged-in customer/staff, images or PDF (complaint evidence)
+ *   kind=receipt → admin only, images or PDF (bills and expense receipts)
  *   kind=sound  → admin only, one audio file (the new-order alert sound; stored
  *                 exactly as uploaded)
  * Files are stored in Postgres and served back from /api/media/<id>, so no
@@ -45,10 +46,10 @@ export async function POST(req: Request) {
   }
 
   const kind = String(form.get("kind") || "ticket");
-  if (kind !== "menu" && kind !== "ticket" && kind !== "sound") {
+  if (kind !== "menu" && kind !== "ticket" && kind !== "sound" && kind !== "receipt") {
     return NextResponse.json({ error: "Unknown upload type" }, { status: 400 });
   }
-  if ((kind === "menu" || kind === "sound") && s.role !== "admin") {
+  if ((kind === "menu" || kind === "sound" || kind === "receipt") && s.role !== "admin") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

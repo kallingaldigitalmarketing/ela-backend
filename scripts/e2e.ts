@@ -1004,7 +1004,7 @@ async function main() {
   const refused = async (p: string) => {
     const r = await new Client().fetch(p);
     const h = await r.text();
-    return (r.status === 404 || h.includes("This page has wandered off")) && !/Billed to|label-order-id|confidential/.test(h);
+    return (r.status === 404 || h.includes("This page has wandered off")) && !/Billed To|label-order-id|confidential/.test(h);
   };
   const labelShare = shareOf(labelHtml);
   ok(labelShare.pathname === `/s/label/${dbOrderId}` && labelShare.searchParams.get("k")?.length === 32, "the label has a Share button with a secret link");
@@ -1018,7 +1018,7 @@ async function main() {
   ok(invShare.pathname === `/s/invoice/${dbOrderId}`, "the invoice has a Share button too");
   const sharedInv = await new Client().fetch(pathOf(invShare));
   const sharedInvHtml = await sharedInv.text();
-  ok(sharedInv.status === 200 && sharedInvHtml.includes("Billed to") && !sharedInvHtml.includes("Back to orders"), "the shared invoice opens without logging in (no app links)");
+  ok(sharedInv.status === 200 && sharedInvHtml.includes("Billed To") && !sharedInvHtml.includes("Back To Orders"), "the shared invoice opens without logging in (no app links)");
   ok(await refused(`/s/invoice/${cod.order.id}${invShare.search}`), "…and can't be edited to open another order");
 
   // ---------- QR scan moves the order to its next step (#38) ----------
@@ -2924,6 +2924,170 @@ async function main() {
   void afterRush;
 
   await admin.fetch(`/api/menu/${scarceItem.id}`, { method: "DELETE" });
+
+  // ---------- Accounting (double entry) + deleting orders ----------
+  section("Accounting: books, payments, purchases, banking and reports");
+  type Rep = { rows: { kind: string; cells: Record<string, string | number | null>; accountId?: string }[]; warning?: string };
+  const books = async (p: string, method = "GET", body?: unknown, who: Client = admin) => {
+    const r = await who.fetch(`/api/admin/accounting/${p}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    return { status: r.status, d: await r.json().catch(() => ({})) };
+  };
+  const istToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  const dayBefore = (n: number) => new Date(Date.parse(`${istToday}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+  const report = async (name: string, qs = "") => (await books(`reports/${name}?to=${istToday}${qs}`)).d as Rep;
+  /** Both statements must balance after everything that happens to the books. */
+  const balanced = async (when: string) => {
+    const [tb, bs] = await Promise.all([report("trial-balance"), report("balance-sheet")]);
+    const t = tb.rows.find((r) => r.kind === "total")!.cells;
+    const sides = bs.rows.filter((r) => r.cells.name === "Total Assets" || r.kind === "total").map((r) => r.cells.amount);
+    ok(t.debit === t.credit && Number(t.debit) > 0 && !tb.warning, `trial balance: debits = credits ${when} (${Number(t.debit) / 100})`);
+    ok(sides.length === 2 && sides[0] === sides[1] && !bs.warning, `balance sheet: assets = liabilities + equity ${when}`);
+  };
+  const accountBalance = async (id: string) => ((await books("chart")).d.accounts as { id: string; balance: number }[]).find((a) => a.id === id)!.balance;
+
+  for (const p of ["overview", "invoices", "receipts", "customers", "vendors", "expenses", "bills", "banking", "journals", "chart", "settings", "reports/profit-loss"]) {
+    const [a, k, c, n] = await Promise.all([books(p), books(p, "GET", undefined, kitchen), books(p, "GET", undefined, customer), books(p, "GET", undefined, new Client())]);
+    ok(a.status === 200 && k.status === 403 && c.status === 403 && n.status === 403, `/accounting/${p}: admins only`);
+  }
+  const chart = (await books("chart")).d.accounts as { id: string; key: string | null; type: string; name: string }[];
+  const acct = (key: string) => chart.find((a) => a.key === key)!.id;
+  const costs = chart.filter((a) => a.type === "EXPENSE" && !a.key);
+  ok(!!acct("cash") && !!acct("bank") && !!acct("gateway") && costs.length > 3, `chart of accounts is ready to use (${chart.length} accounts)`);
+  await balanced("for everything ordered, paid and refunded so far");
+
+  const inv = (await books("invoices?all=1")).d as { rows: { id: string; total: number; balance: number; received: number; status: string }[] };
+  ok(inv.rows.length > 5 && inv.rows.every((r) => r.status === "VOID" || r.balance === Math.max(0, r.total - r.received)), `every invoice's balance = total − received (${inv.rows.length})`);
+  ok((await accountBalance(acct("receivable"))) === inv.rows.reduce((n, r) => n + r.balance, 0) - ((await books("customers")).d.customers as { credit: number }[]).reduce((n, c) => n + c.credit, 0), "Accounts Receivable = what customers still owe, less credits");
+
+  // Payments received by hand.
+  const newCod = async (qty = 1) =>
+    (await (await customer.fetch("/api/orders", { method: "POST", body: JSON.stringify({ items: [{ id: testItem.id, qty }], name: "E2E", phone: "+91" + phone, deliveryLocationId: locationId, ...sched, paymentMethod: "cod" }) })).json()).order as { id: string; total: number; invoiceNo: string; codBalanceDue: number };
+  await admin.fetch(`/api/menu/${testItem.id}`, { method: "PATCH", body: JSON.stringify({ stock: 50 }) });
+  await admin.fetch("/api/admin/settings", { method: "PATCH", body: JSON.stringify({ codEnabled: true, codMinOrder: 0, codConfirmType: "NONE", codConfirmValue: 0 }) });
+  const [c1, c2, c3] = [await newCod(), await newCod(), await newCod()];
+  ok(!!c1?.id && !!c2?.id && !!c3?.id, "three cash-on-delivery orders to work with");
+  const cash0 = await accountBalance(acct("cash"));
+  const receive = (body: object) => books("receipts", "POST", { accountId: acct("cash"), mode: "Cash", date: istToday, ...body });
+  ok((await receive({ orderIds: [c1.id], amount: c1.total + 1 })).status === 400, "more than is owed can't be recorded");
+  ok((await receive({ orderIds: [c1.id], amount: 0 })).status === 400 && (await receive({ orderIds: [c1.id], amount: 10, accountId: costs[0].id })).status === 400, "zero amounts and non-money accounts are refused");
+  ok((await receive({ orderIds: [c1.id], amount: 10, date: "2099-01-01" })).status === 400, "a payment can't be dated in the future");
+  ok((await receive({ orderIds: [c1.id], amount: 50.5 })).status === 201, "a part payment is recorded, paise included");
+  const stateOf = async (id: string) => (await books(`invoices/${id}`)).d.invoice.state as { status: string; balance: number; received: number };
+  const c1State = await stateOf(c1.id);
+  ok(c1State.status === "PARTIAL" && c1State.balance === c1.total * 100 - 5050, "…the invoice shows as partly paid with the rest due");
+  const labelPart = await (await admin.fetch(`/orders/${c1.id}/label`)).text();
+  ok(labelPart.includes((c1.total - 50).toLocaleString("en-IN")), "…and the delivery label asks the rider for only the rest");
+  const double = await Promise.all([receive({ orderIds: [c1.id] }), receive({ orderIds: [c1.id] }), receive({ orderIds: [c1.id] })]);
+  ok(double.filter((r) => r.status === 201).length === 1 && double.filter((r) => r.status === 409).length === 2, "three clicks at once record the payment only once");
+  ok((await (await customer.fetch(`/api/orders/${c1.id}`)).json()).order.paymentStatus === "PAID" && (await stateOf(c1.id)).status === "PAID", "a fully paid cash order becomes PAID");
+  ok((await receive({ orderIds: [c2.id, c3.id] })).d.recorded === 2, "cash for many orders is recorded in one go");
+  ok((await accountBalance(acct("cash"))) - cash0 === (c1.total + c2.total + c3.total) * 100, "Cash In Hand goes up by exactly what was received");
+  const c3Receipt = ((await books("receipts")).d.rows as { receiptId: string | null; orderId: string }[]).find((r) => r.orderId === c3.id)!.receiptId!;
+  ok((await books(`receipts/${c3Receipt}`, "DELETE")).status === 200 && (await stateOf(c3.id)).balance === c3.total * 100 && (await (await customer.fetch(`/api/orders/${c3.id}`)).json()).order.paymentStatus !== "PAID", "deleting a payment makes the invoice owed again");
+  await balanced("after payments");
+
+  // Vendors, expenses, bills.
+  const vname = `E2E Traders ${Date.now()}`;
+  const vend = await books("vendors", "POST", { name: vname, phone: "9000000001" });
+  ok(vend.status === 201 && (await books("vendors", "POST", { name: vname.toUpperCase() })).status === 409, "a vendor is added once; the same name again is refused");
+  const vendorId = vend.d.vendor.id as string;
+  const expense = { date: istToday, accountId: costs[0].id, paidFromId: acct("cash"), vendorId, amount: 118, taxAmount: 18, notes: "E2E gas" };
+  const cost0 = await accountBalance(costs[0].id);
+  const exp = await books("expenses", "POST", expense);
+  ok(exp.status === 201 && (await accountBalance(costs[0].id)) - cost0 === 11800, "an expense is booked at full cost while GST credit isn't claimed");
+  ok((await books("expenses", "POST", { ...expense, taxAmount: 200 })).status === 400 && (await books("expenses", "POST", { ...expense, amount: -5 })).status === 400 && (await books("expenses", "POST", { ...expense, accountId: acct("sales") })).status === 400, "wrong expenses are refused (GST above the amount, negative, income account)");
+  ok((await books(`expenses/${exp.d.expense?.id}`, "PATCH", { ...expense, amount: 200, taxAmount: 0 })).status === 200 && (await accountBalance(costs[0].id)) - cost0 === 20000, "editing an expense corrects the books");
+  ok((await books(`vendors/${vendorId}`, "DELETE")).status === 409, "a vendor with transactions can't be deleted");
+  const billBody = { vendorId, billNo: "E2E-1", date: dayBefore(10), dueDate: dayBefore(2), taxAmount: 0.01, lines: [{ accountId: costs[0].id, description: "Rice", amount: 100 }, { accountId: costs[1].id, description: "Oil", amount: 200.99 }] };
+  const bill = await books("bills", "POST", billBody);
+  const billId = bill.d.bill?.id as string;
+  ok(bill.status === 201 && bill.d.bill.total === 30100, "a vendor bill adds its lines and GST");
+  ok((await books("bills", "POST", billBody)).status === 409, "the same bill can't be entered twice");
+  const billNow = async () => ((await books("bills")).d.rows as { id: string; status: string; balance: number; payments: { id: string }[] }[]).find((b) => b.id === billId)!;
+  ok((await billNow()).status === "OVERDUE" && (await accountBalance(acct("payable"))) === ((await books("bills")).d.summary.payable as number), "it is overdue, and Accounts Payable = unpaid bills");
+  const payBill = (amount: number) => books(`bills/${billId}/payments`, "POST", { amount, date: istToday, accountId: acct("bank") });
+  ok((await payBill(301.01)).status === 409 && (await payBill(101)).status === 201 && (await billNow()).balance === 20000, "bills can be part-paid, never overpaid");
+  const twice = await Promise.all([payBill(200), payBill(200)]);
+  ok(twice.filter((r) => r.status === 201).length === 1 && (await billNow()).status === "PAID", "two clicks at once pay a bill only once");
+  await balanced("after purchases");
+
+  // Banking and journals.
+  const [gw0, bank0, fees0] = await Promise.all([accountBalance(acct("gateway")), accountBalance(acct("bank")), accountBalance(acct("bank_fees"))]);
+  ok((await books("transfers", "POST", { fromId: acct("gateway"), toId: acct("gateway"), amount: 10, date: istToday })).status === 400, "money can't be moved to the same account");
+  const move = await books("transfers", "POST", { fromId: acct("gateway"), toId: acct("bank"), amount: 1000, fee: 23.6, date: istToday, reference: "UTR-E2E" });
+  ok(move.status === 201 && gw0 - (await accountBalance(acct("gateway"))) === 100000 && (await accountBalance(acct("bank"))) - bank0 === 97640 && (await accountBalance(acct("bank_fees"))) - fees0 === 2360, "a gateway payout reaches the bank less its fee");
+  const jl = (debit: number, credit: number) => ({ date: istToday, notes: "E2E opening balance", lines: [{ accountId: acct("bank"), debit, credit: 0 }, { accountId: chart.find((a) => a.type === "EQUITY")!.id, debit: 0, credit }] });
+  ok((await books("journals", "POST", jl(500, 400))).status === 400, "a journal that doesn't balance is refused");
+  const jr = await books("journals", "POST", jl(500, 500));
+  ok(jr.status === 201, "a balanced journal is saved");
+  const bankTx = (await books(`banking?account=${acct("bank")}`)).d.transactions as { closing: number; rows: { balance: number }[] };
+  ok(bankTx.rows.at(-1)!.balance === bankTx.closing && bankTx.closing === (await accountBalance(acct("bank"))), "the bank statement's running balance ends at the account balance");
+  ok((await books(`chart/${acct("cash")}`, "DELETE")).status >= 400 && (await books(`chart/${costs[0].id}`, "DELETE")).status >= 400, "accounts in use, or used by the software, can't be deleted");
+  await balanced("after transfers and journals");
+
+  // Reports agree with each other.
+  const names = ["profit-loss", "cash-flow", "receivables-aging", "sales-by-customer", "sales-by-item", "payables-aging", "expenses-by-category", "expenses-by-vendor", "gst-summary", "general-ledger", "journal-report"];
+  const reps = await Promise.all(names.map((n) => books(`reports/${n}?from=2000-01-01&to=${istToday}`)));
+  ok(reps.every((r) => r.status === 200 && r.d.rows.length > 0), "every report opens");
+  ok((await books("reports/nope")).status === 404, "an unknown report → 404");
+  const ov = (await books("overview")).d as { banks: { balance: number }[]; cash: { closing: number }; receivables: { total: number }; payables: { total: number } };
+  const aging = reps[2].d.rows.find((r: { kind: string }) => r.kind === "total").cells;
+  ok(Object.values(aging).includes(ov.receivables.total) && ov.cash.closing === ov.banks.reduce((n, b) => n + b.balance, 0), "the dashboard, aging report and bank balances agree");
+
+  // GST and locked periods.
+  const gstBody = { gstRegistered: true, gstin: "32ABCDE1234F1Z5", legalName: "E2E Foods", gstRate: 5, gstFrom: istToday, claimInputTax: false, lockDate: null as string | null };
+  ok((await books("settings", "PUT", { ...gstBody, gstin: "WRONG" })).status === 400, "a wrong GSTIN is refused");
+  ok((await books("settings", "PUT", gstBody)).status === 200, "GST is switched on from today");
+  const invHtml = await (await admin.fetch(`/orders/${c2.id}/invoice`)).text();
+  const c2Tax = Math.round((c2.total * 100 * 5) / 105);
+  ok(invHtml.includes("32ABCDE1234F1Z5") && invHtml.includes((Math.floor(c2Tax / 2) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 })), "the customer's invoice shows the GSTIN and the CGST inside the price");
+  ok((await accountBalance(acct("output_gst"))) > 0, "GST collected is owed to the government, not income");
+  await balanced("with GST on");
+  ok((await books("settings", "PUT", { ...gstBody, gstRegistered: false, lockDate: istToday })).status === 200, "the period is locked");
+  const locked = await Promise.all([receive({ orderIds: [c3.id] }), books("expenses", "POST", expense), books(`bills/${billId}`, "DELETE"), books(`journals/${jr.d.journal?.id}`, "DELETE")]);
+  ok(locked.every((r) => r.status >= 400 && r.status < 500), `nothing in a locked period can be added or removed (${locked.map((r) => r.status).join(" ")})`);
+  const delOrder = async (id: string, body: object = {}, who: Client = admin) => {
+    const r = await who.fetch(`/api/orders/${id}`, { method: "DELETE", body: JSON.stringify(body) });
+    return { status: r.status, d: await r.json().catch(() => ({})) };
+  };
+  ok((await delOrder(c3.id)).status === 409, "…nor can an order in it be deleted");
+  ok((await admin.fetch(`/api/orders/${c3.id}/status`, { method: "PATCH", body: JSON.stringify({ status: "CANCELLED" }) })).status >= 400, "…or cancelled");
+  await books("settings", "PUT", { ...gstBody, gstRegistered: false, lockDate: null });
+
+  section("Deleting an order");
+  for (const [who, name] of [[kitchen, "kitchen staff"], [customer, "the customer"], [new Client(), "a visitor"]] as const) ok((await delOrder(c3.id, {}, who)).status === 403, `${name} can't delete an order → 403`);
+  const paidOnline = (await (await customer.fetch(`/api/orders/${dbOrderId}`)).json()).order;
+  const refuse = await delOrder(dbOrderId);
+  ok(paidOnline.paymentStatus === "PAID" && refuse.status === 409 && /refund/i.test(refuse.d.error), "an order paid online must be refunded before it can be deleted");
+  const stockNow = async () => ((await (await admin.fetch("/api/menu?all=1")).json()).items as { id: string; stock: number }[]).find((m) => m.id === testItem.id)!.stock;
+  const s0 = await stockNow();
+  const recv0 = await accountBalance(acct("receivable"));
+  const gone = await delOrder(c3.id, { reason: "Test order", restock: true });
+  ok(gone.status === 200 && (await stockNow()) === s0 + 1, "an admin deletes an order and its dish returns to stock");
+  ok((await customer.fetch(`/api/orders/${c3.id}`)).status === 404 && !((await (await customer.fetch("/api/orders")).json()).orders as { id: string }[]).some((o) => o.id === c3.id), "it is gone for staff and customer");
+  ok(recv0 - (await accountBalance(acct("receivable"))) === c3.total * 100, "…and out of the books");
+  ok((await delOrder(c3.id)).status === 404, "deleting it again → 404");
+  const delAudit = await (await admin.fetch("/api/admin/audit?action=order.deleted&limit=1")).json();
+  ok(JSON.stringify(delAudit).includes("Test order") && JSON.stringify(delAudit).includes(c3.invoiceNo), "who deleted it, why, and the full order stay in the audit log");
+  const s1 = await stockNow();
+  ok((await delOrder(c2.id)).status === 200 && (await stockNow()) === s1, "without the restock choice, stock stays as it was");
+  const nextInv = await newCod();
+  ok(!!nextInv?.invoiceNo && ![c1, c2, c3].some((o) => o.invoiceNo === nextInv.invoiceNo), "a deleted order's invoice number is never used again");
+  // A coupon used on a deleted order can be used again.
+  const usedOf = async () => ((await (await admin.fetch("/api/coupons")).json()).coupons as { code: string; usedCount: number }[]).find((c) => c.code === couponCode)?.usedCount ?? 0;
+  const used0 = await usedOf();
+  const withCoupon = (await (await customer.fetch("/api/orders", { method: "POST", body: JSON.stringify({ items: orderItems, name: "E2E", phone: "+91" + phone, deliveryLocationId: locationId, ...sched, couponCode, paymentMethod: "cod" }) })).json()).order as { id: string; couponDiscount: number };
+  const used1 = await usedOf();
+  ok(withCoupon?.couponDiscount > 0 && used1 === used0 + 1 && (await delOrder(withCoupon.id)).status === 200 && (await usedOf()) === used0, "a deleted order gives its coupon use back");
+  // Razorpay taking the money for an order that was deleted meanwhile.
+  const rzGone = await (await customer.fetch("/api/orders", { method: "POST", body: JSON.stringify({ items: [{ id: testItem.id, qty: 1 }], name: "E2E", phone: "+91" + phone, deliveryLocationId: locationId, ...sched, paymentMethod: "online" }) })).json();
+  ok(rzGone.gateway === "razorpay" && (await delOrder(rzGone.order.id)).status === 200, "an unpaid online order can be deleted");
+  const goneEvent = JSON.stringify({ entity: "event", event: "order.paid", payload: { payment: { entity: { id: "pay_e2e_gone", amount: rzGone.order.total * 100, status: "captured", order_id: rzGone.razorpay.orderId } }, order: { entity: { id: rzGone.razorpay.orderId, amount: rzGone.order.total * 100, status: "paid", notes: { orderId: rzGone.order.id } } } } });
+  const goneHook = async () => (await new Client().fetch("/api/webhooks/razorpay", { method: "POST", body: goneEvent, headers: { "x-razorpay-signature": crypto.createHmac("sha256", RZP_WEBHOOK_SECRET).update(goneEvent).digest("hex") } })).status;
+  ok((await goneHook()) === 200 && (await goneHook()) === 200, "a payment arriving after that is accepted quietly");
+  const lateAudit = await (await admin.fetch("/api/admin/audit?action=order.payment_after_delete&limit=5")).json();
+  ok(lateAudit.total === 1, "…and reported once in the audit log so it can be refunded");
+  await balanced("after deleting orders");
 
   // ---------- Audit trail ----------
   section("Audit trail");

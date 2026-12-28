@@ -47,7 +47,7 @@ export default async function TermsPage() {
       <h2>4. Delivery</h2>
       <p>
         We deliver within specified serviceable areas around Thiruvananthapuram — see our{" "}
-        <Link href="/delivery">Delivery policy</Link>. Estimated delivery times are indicative and may vary due to traffic,
+        <Link href="/delivery">Delivery Policy</Link>. Estimated delivery times are indicative and may vary due to traffic,
         weather, or other factors. Risk in the goods passes to you on delivery.
       </p>
 

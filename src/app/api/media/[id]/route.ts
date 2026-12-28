@@ -8,7 +8,7 @@ export const runtime = "nodejs";
  * GET /api/media/[id] — serve an uploaded file.
  * Menu photos and the alert sound are public (storefront / order confirmation).
  * Complaint attachments are private: only staff, or the customer who owns the
- * ticket, may fetch them.
+ * ticket, may fetch them. Accounting receipts are for admins only.
  *
  * Byte ranges are honoured: Safari (notably on iPhone) will not play audio from
  * a server that ignores `Range`.
@@ -33,13 +33,19 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     }
   }
 
+  if (asset.kind === "receipt") {
+    const s = await getSession();
+    if (!s) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (s.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   const body = new Uint8Array(asset.data);
   const headers: Record<string, string> = {
     "Content-Type": asset.mimeType,
     "Content-Disposition": `inline; filename="${encodeURIComponent(asset.filename)}"`,
     "Accept-Ranges": "bytes",
     // Content is immutable per id; public assets can sit on the CDN.
-    "Cache-Control": asset.kind === "ticket" ? "private, max-age=3600" : "public, max-age=31536000, immutable",
+    "Cache-Control": asset.kind === "ticket" || asset.kind === "receipt" ? "private, max-age=3600" : "public, max-age=31536000, immutable",
   };
 
   const range = req.headers.get("range")?.match(/^bytes=(\d*)-(\d*)$/);

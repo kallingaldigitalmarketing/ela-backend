@@ -56,7 +56,7 @@ export function WhatsAppOrderingSettings() {
             <ShoppingBag className="h-5 w-5" />
           </div>
           <div>
-            <div className="font-medium text-foreground">WhatsApp ordering</div>
+            <div className="font-medium text-foreground">WhatsApp Ordering</div>
             <div className="text-xs text-muted-foreground">Menu, cart, checkout and payment link — all inside WhatsApp.</div>
           </div>
         </div>
@@ -66,7 +66,7 @@ export function WhatsAppOrderingSettings() {
             disabled={busy}
             role="switch"
             aria-checked={cfg.enabled}
-            aria-label="WhatsApp ordering"
+            aria-label="WhatsApp Ordering"
             className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:opacity-60 ${cfg.enabled ? "bg-forest" : "bg-muted-foreground/30"}`}
           >
             <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${cfg.enabled ? "translate-x-6" : "translate-x-1"}`} />

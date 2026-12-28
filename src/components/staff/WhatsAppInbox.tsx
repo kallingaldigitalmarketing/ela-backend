@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PillGlider, pillItem } from "@/components/staff/PillGlider";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -92,10 +93,10 @@ type Detail = {
 };
 
 export const STATE_META: Record<State, { label: string; dot: string; pill: string }> = {
-  REQUIRES_ATTENTION: { label: "Requires attention", dot: "bg-destructive", pill: "bg-destructive/10 text-destructive" },
-  HUMAN_HANDLING: { label: "Human handling", dot: "bg-[oklch(0.7_0.15_75)]", pill: "bg-gold/20 text-[oklch(0.45_0.12_75)]" },
-  WAITING_CUSTOMER: { label: "Waiting for customer", dot: "bg-blue-500", pill: "bg-blue-500/10 text-blue-700" },
-  AI_HANDLING: { label: "AI handling", dot: "bg-violet-500", pill: "bg-violet-500/10 text-violet-700" },
+  REQUIRES_ATTENTION: { label: "Requires Attention", dot: "bg-destructive", pill: "bg-destructive/10 text-destructive" },
+  HUMAN_HANDLING: { label: "Human Handling", dot: "bg-[oklch(0.7_0.15_75)]", pill: "bg-gold/20 text-[oklch(0.45_0.12_75)]" },
+  WAITING_CUSTOMER: { label: "Waiting For Customer", dot: "bg-blue-500", pill: "bg-blue-500/10 text-blue-700" },
+  AI_HANDLING: { label: "AI Handling", dot: "bg-violet-500", pill: "bg-violet-500/10 text-violet-700" },
 };
 
 const FILTERS: { key: string; label: string; count?: (c: Record<string, number>) => number | undefined }[] = [
@@ -356,21 +357,23 @@ export function WhatsAppInbox() {
                 className="w-full rounded-full border border-input bg-background py-2 pl-9 pr-3 text-base focus:outline-none focus:ring-2 focus:ring-gold/60 sm:text-sm"
               />
             </label>
-            <div className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
+            <PillGlider label="Chat Filter" className="flex bg-muted">
               {FILTERS.map((f) => {
                 const n = f.count?.(counts);
                 return (
                   <button
                     key={f.key}
                     onClick={() => setFilter(f.key)}
-                    className={`shrink-0 rounded-full px-3 py-1 text-xs ${filter === f.key ? "bg-primary text-primary-foreground" : "bg-muted text-foreground/80 hover:bg-secondary"}`}
+                    data-on={filter === f.key}
+                    aria-pressed={filter === f.key}
+                    className={pillItem(filter === f.key, "sm")}
                   >
                     {f.label}
                     {n ? <span className={`ml-1 ${f.key === "attention" && filter !== f.key ? "font-semibold text-destructive" : ""}`}>{n}</span> : null}
                   </button>
                 );
               })}
-            </div>
+            </PillGlider>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {loadingList && list.length === 0 ? (
@@ -615,7 +618,7 @@ export function WhatsAppInbox() {
 
       {conv && templateOpen && (
         <TemplateDialog
-          title="Quick reply"
+          title="Quick Reply"
           subtitle={`Send an approved template to ${name}. It is delivered even outside the 24-hour window.`}
           prefill={{ name: (conv.customer?.name || conv.profileName || "").split(/\s+/)[0] }}
           onSend={(t, v) => sendTemplate(conv.id, t, v)}
@@ -634,12 +637,12 @@ function NewChatDialog({ initialPhone, onStart, onClose }: { initialPhone: strin
   const valid = digits.length === 10 || (digits.length >= 11 && digits.length <= 15);
   return (
     <TemplateDialog
-      title="New WhatsApp chat"
+      title="New WhatsApp Chat"
       subtitle="WhatsApp only lets you message someone first with an approved template."
       canSend={valid}
       before={
         <label className="mb-4 block">
-          <span className="text-xs text-muted-foreground">Customer&apos;s WhatsApp number</span>
+          <span className="text-xs text-muted-foreground">Customer&apos;s WhatsApp Number</span>
           <input
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
@@ -816,7 +819,7 @@ function ContextPanel({ ctx, conv }: { ctx: Context; conv: Conversation }) {
       )}
 
       <div>
-        <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Recent orders</div>
+        <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Recent Orders</div>
         {ctx.orders.length === 0 ? (
           <p className="mt-1.5 text-xs text-muted-foreground">No orders.</p>
         ) : (

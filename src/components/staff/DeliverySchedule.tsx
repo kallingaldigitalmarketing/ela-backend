@@ -163,7 +163,7 @@ export function DeliverySchedule() {
       {/* Cut-off + service days */}
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
         <div className="rounded-2xl border border-border bg-card p-4">
-          <div className="text-xs uppercase tracking-wider text-muted-foreground">Daily order cut-off</div>
+          <div className="text-xs uppercase tracking-wider text-muted-foreground">Daily Order Cut-Off</div>
           <input
             type="time"
             value={settings ? toHHMM(settings.orderCutoffMinutes) : "08:00"}
@@ -176,7 +176,7 @@ export function DeliverySchedule() {
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-4">
-          <div className="text-xs uppercase tracking-wider text-muted-foreground">Delivery days</div>
+          <div className="text-xs uppercase tracking-wider text-muted-foreground">Delivery Days</div>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {DAYS.map((d) => {
               const on = settings?.deliveryDays.includes(d.n) ?? false;
@@ -199,7 +199,7 @@ export function DeliverySchedule() {
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-4">
-          <div className="text-xs uppercase tracking-wider text-muted-foreground">Book ahead (days)</div>
+          <div className="text-xs uppercase tracking-wider text-muted-foreground">Book Ahead (Days)</div>
           <input
             type="number"
             min={1}
@@ -237,7 +237,7 @@ export function DeliverySchedule() {
 
               {s.blocks.length > 0 && (
                 <div className="mt-3 space-y-1">
-                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Closed on</div>
+                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Closed On</div>
                   {s.blocks.map((b) => (
                     <div key={b.id} className="flex items-center justify-between rounded-lg bg-muted px-2 py-1 text-[11px]">
                       <span>{String(b.date).slice(0, 10)}</span>
@@ -300,7 +300,7 @@ export function DeliverySchedule() {
             </div>
             <div className="mt-4 space-y-3">
               <label className="block">
-                <span className="text-xs text-muted-foreground">Label shown to customers</span>
+                <span className="text-xs text-muted-foreground">Label Shown To Customers</span>
                 <input value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} placeholder="12:30 PM - 1:00 PM" className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm" />
               </label>
               <div className="grid grid-cols-3 gap-3">

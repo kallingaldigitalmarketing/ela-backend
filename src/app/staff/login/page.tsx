@@ -51,7 +51,7 @@ export default function StaffLoginPage() {
         <div className="flex flex-col items-center text-center">
           <BrandLogo size={72} priority />
           <h1 className="mt-4 font-serif text-3xl text-foreground">Staff Login</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Admin &amp; kitchen access</p>
+          <p className="mt-1 text-sm text-muted-foreground">Admin &amp; Kitchen Access</p>
         </div>
 
         <form onSubmit={submit} className="mt-8 space-y-4">
@@ -90,7 +90,7 @@ export default function StaffLoginPage() {
         <div className="mt-8 pt-6 border-t border-border text-center text-xs text-muted-foreground">
           Are you a customer?{" "}
           <Link href="/login" className="text-forest underline underline-offset-4">
-            WhatsApp login
+            WhatsApp Login
           </Link>
         </div>
       </div>

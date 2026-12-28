@@ -109,7 +109,7 @@ export function Hero({
                     </div>
                     <div className="text-right shrink-0">
                       {featured.soldOut ? (
-                        <div className="rounded-full bg-charcoal px-3 py-1 text-xs font-medium text-ivory">Sold out today</div>
+                        <div className="rounded-full bg-charcoal px-3 py-1 text-xs font-medium text-ivory">Sold Out Today</div>
                       ) : (
                         <>
                           <div className="font-serif text-2xl text-foreground">{inr(featured.price)}</div>

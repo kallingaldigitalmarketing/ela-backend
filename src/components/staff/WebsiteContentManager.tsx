@@ -158,7 +158,7 @@ function FeaturedCard({ data, busy, onSave }: { data: Data; busy: boolean; onSav
   const soldOut = shown ? shown.stock !== null && shown.stock <= 0 : !!fallback?.soldOut;
 
   return (
-    <Card icon={Star} title="Homepage dish" sub="The dish card on the big photo at the top of the website.">
+    <Card icon={Star} title="Homepage Dish" sub="The dish card on the big photo at the top of the website.">
       <label className="block">
         <span className="text-xs text-muted-foreground">Dish</span>
         <select value={itemId} onChange={(e) => setItemId(e.target.value)} className={field}>
@@ -197,7 +197,7 @@ function FeaturedCard({ data, busy, onSave }: { data: Data; busy: boolean; onSav
       </div>
 
       <label className="block">
-        <span className="text-xs text-muted-foreground">Description on the card (optional)</span>
+        <span className="text-xs text-muted-foreground">Description On The Card (Optional)</span>
         <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder={dish?.description || "Leave blank to use the dish description from the menu"} className={field} />
       </label>
 
@@ -249,7 +249,7 @@ function PromoCard({ data, busy, onSave }: { data: Data; busy: boolean; onSave: 
   const [text, setText] = useState(c?.promoText ?? "");
   const [code, setCode] = useState(c?.promoCode ?? "");
   return (
-    <Card icon={Gift} title="Offer banner" sub="A highlighted line at the top of the homepage. The WhatsApp assistant mentions it too.">
+    <Card icon={Gift} title="Offer Banner" sub="A highlighted line at the top of the homepage. The WhatsApp assistant mentions it too.">
       <label className="flex items-center gap-2 text-sm text-foreground">
         <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="h-4 w-4" />
         Show the offer on the website
@@ -287,7 +287,7 @@ function HighlightsCard({ data, busy, onSave }: { data: Data; busy: boolean; onS
   const autoValues = [String(visibleDishes), data.defaults.statValues[1], data.preview.info.deliveryTime];
 
   return (
-    <Card icon={LayoutTemplate} title="Homepage highlights" sub="The three numbers under the headline, and the rating badge.">
+    <Card icon={LayoutTemplate} title="Homepage Highlights" sub="The three numbers under the headline, and the rating badge.">
       <div className="space-y-2">
         {stats.map((s, i) => (
           <div key={i} className="grid grid-cols-[6.5rem_1fr] gap-2">
@@ -313,7 +313,7 @@ function HighlightsCard({ data, busy, onSave }: { data: Data; busy: boolean; onS
       </div>
 
       <div>
-        <span className="text-xs text-muted-foreground">Rating badge</span>
+        <span className="text-xs text-muted-foreground">Rating Badge</span>
         <div className="mt-1.5 space-y-1.5 text-sm">
           <label className="flex items-center gap-2">
             <input type="radio" checked={mode === "AUTO"} onChange={() => setMode("AUTO")} />
@@ -367,9 +367,9 @@ function ContactCard({ data, busy, onSave }: { data: Data; busy: boolean; onSave
     </label>
   );
   return (
-    <Card icon={Phone} title="Delivery & contact" sub="Footer details and the delivery time shown across the site.">
+    <Card icon={Phone} title="Delivery & Contact" sub="Footer details and the delivery time shown across the site.">
       <div className="grid gap-3 sm:grid-cols-2">
-        {input("deliveryTime", "Delivery time", d.deliveryTime, 30)}
+        {input("deliveryTime", "Delivery Time", d.deliveryTime, 30)}
         {input("openingHours", "Opening hours (optional)", "e.g. Mon–Sat, 11 AM – 9 PM", 120)}
         {input("phone", "Phone", d.phone, 30)}
         {input("email", "Email", d.email, 120)}

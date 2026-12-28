@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { cashfreeConfigured, verifyCashfreeWebhook } from "@/lib/cashfree";
 import { applyRefundUpdate, orderIdFromCashfree, settleOrderPayment } from "@/lib/payments";
+import { noteDeletedOrderPayment } from "@/lib/order-delete";
 import { syncCashfreeMembership } from "@/lib/cashfree-memberships";
 
 export const runtime = "nodejs";
@@ -63,7 +64,11 @@ export async function POST(req: Request) {
   const cfOrderId = event.data?.order?.order_id || event.data?.refund?.order_id || "";
   const orderId = event.data?.order?.order_tags?.ela_order || (cfOrderId ? orderIdFromCashfree(cfOrderId) : "");
   const order = orderId ? await prisma.order.findUnique({ where: { id: orderId } }) : null;
-  if (!order) return NextResponse.json({ ok: true, unknown: cfOrderId || null });
+  if (!order) {
+    const p = event.data?.payment;
+    if (orderId && p?.payment_status === "SUCCESS") await noteDeletedOrderPayment(orderId, { gateway: "Cashfree", paymentId: String(p.cf_payment_id), amount: Number(p.payment_amount) });
+    return NextResponse.json({ ok: true, unknown: cfOrderId || null });
+  }
 
   const actor = { type: "system", label: "cashfree-webhook" };
   switch (type) {

@@ -4,6 +4,7 @@ import { verifyWebhookSignature } from "@/lib/razorpay";
 import { addCycle } from "@/lib/membership";
 import { audit } from "@/lib/audit";
 import { settleOrderPayment } from "@/lib/payments";
+import { noteDeletedOrderPayment } from "@/lib/order-delete";
 
 export const runtime = "nodejs";
 
@@ -54,7 +55,10 @@ export async function POST(req: Request) {
     const ours = rzpOrder?.notes?.orderId
       ? await prisma.order.findUnique({ where: { id: rzpOrder.notes.orderId } })
       : await prisma.order.findFirst({ where: { razorpayOrderId: rzpOrderId } });
-    if (!ours) return NextResponse.json({ ok: true, unknown: rzpOrderId });
+    if (!ours) {
+      if (rzpOrder?.notes?.orderId) await noteDeletedOrderPayment(rzpOrder.notes.orderId, { gateway: "Razorpay", paymentId: pay.id, amount: Number(pay.amount ?? 0) / 100 });
+      return NextResponse.json({ ok: true, unknown: rzpOrderId });
+    }
     const r = await settleOrderPayment({
       orderId: ours.id,
       gateway: "razorpay",

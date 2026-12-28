@@ -152,7 +152,7 @@ export function ReviewManager() {
               <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
                 <span>{new Date(r.createdAt).toLocaleDateString("en-IN")}</span>
                 <span>·</span>
-                <span>{r.source === "collected" ? "Customer submitted" : "Added by admin"}</span>
+                <span>{r.source === "collected" ? "Customer Submitted" : "Added By Admin"}</span>
                 <span>·</span>
                 <span className={r.published ? "text-forest" : "text-foreground"}>{r.published ? "Published" : "Awaiting approval"}</span>
               </div>
@@ -185,7 +185,7 @@ export function ReviewManager() {
             </div>
             <div className="mt-4 space-y-3">
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Author name" value={draft.authorName} onChange={(v) => setDraft({ ...draft, authorName: v })} />
+                <Field label="Author Name" value={draft.authorName} onChange={(v) => setDraft({ ...draft, authorName: v })} />
                 <Field label="Location" value={draft.location} onChange={(v) => setDraft({ ...draft, location: v })} placeholder="Trivandrum" />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -195,7 +195,7 @@ export function ReviewManager() {
                     {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} star{n > 1 ? "s" : ""}</option>)}
                   </select>
                 </label>
-                <Field label="Sort order" type="number" value={String(draft.sortOrder)} onChange={(v) => setDraft({ ...draft, sortOrder: Number(v) })} />
+                <Field label="Sort Order" type="number" value={String(draft.sortOrder)} onChange={(v) => setDraft({ ...draft, sortOrder: Number(v) })} />
               </div>
               <label className="block">
                 <span className="text-xs text-muted-foreground">Review</span>

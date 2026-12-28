@@ -49,7 +49,7 @@ export function StoreToggle() {
           <Power className="h-5 w-5" />
         </div>
         <div>
-          <div className="font-medium text-foreground">{accepting === null ? "Store status…" : open ? "Accepting orders" : "Not accepting orders"}</div>
+          <div className="font-medium text-foreground">{accepting === null ? "Store status…" : open ? "Accepting Orders" : "Not Accepting Orders"}</div>
           <div className="text-xs text-muted-foreground">
             {open ? "Customers can place orders." : "Customers see a “closed” message and can’t checkout."}
           </div>

@@ -100,10 +100,10 @@ export function CrmBoard() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or phone" className="w-56 rounded-full border border-input bg-background pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-gold/60" />
           </label>
-          <button onClick={exportCsv} className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm hover:bg-muted" title="Export exactly what the search shows">
+          <button onClick={exportCsv} className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2.5 text-sm hover:bg-muted" title="Export Exactly What The Search Shows">
             <Download className="h-4 w-4" /> Filtered CSV
           </button>
-          <ExportMenu type="customers" label="Export all" />
+          <ExportMenu type="customers" label="Export All" />
         </div>
       </div>
 
@@ -202,8 +202,8 @@ function CustomerDetail({ customer, onClose, onSaved }: { customer: Customer; on
           <div className="grid grid-cols-1 gap-2 text-sm">
             <Info icon={Phone} label="Mobile" value={customer.phone} />
             <Info icon={MapPin} label="Address" value={customer.address || "—"} />
-            <Info icon={Calendar} label="Last login / activity" value={fmt(customer.lastLoginAt)} />
-            <Info icon={Wallet} label="Preferred payment" value={METHOD_LABEL[customer.preferredMethod] || "—"} />
+            <Info icon={Calendar} label="Last Login / Activity" value={fmt(customer.lastLoginAt)} />
+            <Info icon={Wallet} label="Preferred Payment" value={METHOD_LABEL[customer.preferredMethod] || "—"} />
             <Info
               icon={Crown}
               label="Subscription"
@@ -215,13 +215,13 @@ function CustomerDetail({ customer, onClose, onSaved }: { customer: Customer; on
                     : `${customer.planName ?? "—"} (${customer.subscriptionStatus.toLowerCase()})`
               }
             />
-            {customer.renewsAt && <Info icon={Calendar} label="Renewal date" value={fmtDate(customer.renewsAt)} />}
-            {customer.subscriptionPaid > 0 && <Info icon={Wallet} label="Membership paid" value={inr(customer.subscriptionPaid)} />}
+            {customer.renewsAt && <Info icon={Calendar} label="Renewal Date" value={fmtDate(customer.renewsAt)} />}
+            {customer.subscriptionPaid > 0 && <Info icon={Wallet} label="Membership Paid" value={inr(customer.subscriptionPaid)} />}
           </div>
 
           {customer.subscriptionPayments.length > 0 && (
             <div>
-              <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Membership payments</div>
+              <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Membership Payments</div>
               <div className="space-y-1.5">
                 {customer.subscriptionPayments.map((p) => (
                   <div key={p.id} className="flex justify-between rounded-xl border border-border px-3 py-2 text-sm">
@@ -240,7 +240,7 @@ function CustomerDetail({ customer, onClose, onSaved }: { customer: Customer; on
               <input value={address} onChange={(e) => setAddress(e.target.value)} className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-gold/60" />
             </label>
             <label className="block">
-              <span className="text-xs text-muted-foreground">Internal notes (admin only)</span>
+              <span className="text-xs text-muted-foreground">Internal Notes (Admin Only)</span>
               <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-gold/60" />
             </label>
             <button onClick={save} disabled={saving} className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
@@ -250,7 +250,7 @@ function CustomerDetail({ customer, onClose, onSaved }: { customer: Customer; on
 
           {/* Order & payment history */}
           <div>
-            <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Order &amp; payment history</div>
+            <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Order &amp; Payment History</div>
             {customer.orders.length === 0 ? (
               <div className="text-sm text-muted-foreground">No orders yet.</div>
             ) : (

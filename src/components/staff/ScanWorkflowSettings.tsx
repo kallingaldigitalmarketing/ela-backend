@@ -52,7 +52,7 @@ export function ScanWorkflowSettings() {
           <ScanLine className="h-5 w-5" />
         </div>
         <div>
-          <div className="font-medium text-foreground">QR scan workflow</div>
+          <div className="font-medium text-foreground">QR Scan Workflow</div>
           <div className="text-xs text-muted-foreground">Each label scan moves the order one step along this path.</div>
         </div>
       </div>
@@ -91,7 +91,7 @@ export function ScanWorkflowSettings() {
       )}
 
       <p className="mt-4 text-xs text-muted-foreground leading-relaxed">
-        Tap <strong>Preparing</strong> or <strong>Out for delivery</strong> to skip or include it. Delivered is final, and
+        Tap <strong>Preparing</strong> or <strong>Out For Delivery</strong> to skip or include it. Delivered is final, and
         cancelled or unpaid orders can&apos;t be moved by scanning. A label read twice within a few seconds counts once.
       </p>
     </div>

@@ -297,7 +297,7 @@ export function NewOrderAlerts({ boardHref }: { boardHref: string }) {
             unlockAudio(configRef.current.soundUrl);
             setTimeout(() => setNeedsUnlock(!audioUnlocked()), 250);
           }}
-          className="fixed bottom-4 left-4 z-[60] inline-flex items-center gap-2 rounded-full bg-charcoal px-4 py-2.5 text-sm font-medium text-ivory shadow-elegant hover:bg-charcoal/90"
+          className="fixed bottom-24 left-4 sm:bottom-4 z-[60] inline-flex items-center gap-2 rounded-full bg-charcoal px-4 py-2.5 text-sm font-medium text-ivory shadow-elegant hover:bg-charcoal/90"
         >
           <BellRing className="h-4 w-4 text-gold" /> Tap to turn on new-order sound
         </button>
@@ -340,7 +340,7 @@ function AlertOverlay({
   const cod = order.paymentMethod === "cod" && order.paymentStatus !== "PAID";
   const payment = cod
     ? `Cash on delivery${order.codBalanceDue > 0 && order.codBalanceDue < order.total ? ` · ${inr(order.codBalanceDue)} due` : ""}`
-    : "Paid online";
+    : "Paid Online";
   const deliveryDay = order.deliveryDate
     ? new Date(order.deliveryDate).toLocaleDateString("en-IN", {
         timeZone: "UTC",
@@ -411,7 +411,7 @@ function AlertOverlay({
 
           <dl id="new-order-details" className="mt-[3vh] grid w-full gap-3 text-left sm:grid-cols-2 sm:gap-4">
             <Detail icon={User} label="Customer" value={order.customerName} />
-            <Detail icon={MapPin} label="Deliver to" value={where} />
+            <Detail icon={MapPin} label="Deliver To" value={where} />
             <Detail icon={Wallet} label="Amount" value={`${inr(order.total)} · ${payment}`} />
             <Detail icon={ShoppingBag} label={`${itemCount} item${itemCount === 1 ? "" : "s"}`} value={itemsText} />
             <Detail

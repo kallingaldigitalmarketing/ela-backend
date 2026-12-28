@@ -67,7 +67,7 @@ export default function OrdersPage() {
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <div className="text-xs uppercase tracking-[0.3em] text-gold">Your orders</div>
+              <div className="text-xs uppercase tracking-[0.3em] text-gold">Your Orders</div>
               <h1 className="mt-2 font-serif text-3xl text-foreground sm:mt-3 sm:text-5xl">Order history</h1>
               {user?.name && <p className="mt-1 text-sm text-muted-foreground sm:mt-2 sm:text-base">Signed in as {user.name}</p>}
             </div>
@@ -158,7 +158,7 @@ export default function OrdersPage() {
 
                   <div className="mt-4 pt-3 border-t border-border flex flex-wrap items-center justify-between gap-3">
                     <span className="text-sm text-muted-foreground">
-                      {o.paymentStatus === "REFUNDED" ? "Refunded" : o.paymentMethod === "cod" ? "Cash on delivery" : o.paymentStatus === "PAID" ? "Paid online" : "Payment pending"}
+                      {o.paymentStatus === "REFUNDED" ? "Refunded" : o.paymentMethod === "cod" ? "Cash On Delivery" : o.paymentStatus === "PAID" ? "Paid Online" : "Payment pending"}
                     </span>
                     <span className="text-lg font-semibold tabular-nums text-foreground">{inr(o.total)}</span>
                   </div>

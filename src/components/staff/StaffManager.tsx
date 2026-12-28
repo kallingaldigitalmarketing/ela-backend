@@ -67,7 +67,7 @@ export function StaffManager() {
           <h2 className="font-serif text-xl text-foreground">Add kitchen staff</h2>
           <div className="mt-4 space-y-3">
             <label className="block">
-              <span className="text-xs text-muted-foreground">Name (optional)</span>
+              <span className="text-xs text-muted-foreground">Name (Optional)</span>
               <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-gold/60" />
             </label>
             <label className="block">
@@ -75,7 +75,7 @@ export function StaffManager() {
               <input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} autoCapitalize="none" required className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-gold/60" />
             </label>
             <label className="block">
-              <span className="text-xs text-muted-foreground">Password (min 6 chars)</span>
+              <span className="text-xs text-muted-foreground">Password (Min 6 Chars)</span>
               <input type="text" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-gold/60" />
             </label>
           </div>

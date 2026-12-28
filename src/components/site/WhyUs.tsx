@@ -21,7 +21,7 @@ export function WhyUs({
     { i: ShieldCheck, t: "Hygienic Cooking", d: "FSSAI certified kitchens." },
     { i: Bike, t: "Fast Delivery", d: `Piping hot, delivered in about ${deliveryTime}.` },
     { i: Lock, t: "Secure Payments", d: codEnabled ? "UPI, cards, wallets, COD." : "UPI, cards and wallets." },
-    { i: Heart, t: "Loved by Customers", d: rating ? `Rated ${rating.value}${rating.note ? ` across ${rating.note}` : ""}.` : "Our regulars keep coming back." },
+    { i: Heart, t: "Loved By Customers", d: rating ? `Rated ${rating.value}${rating.note ? ` across ${rating.note}` : ""}.` : "Our regulars keep coming back." },
   ];
 
   return (

@@ -1,5 +1,6 @@
 "use client";
 
+import { PillGlider, pillItem } from "@/components/staff/PillGlider";
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -47,7 +48,7 @@ export function CampaignsBoard() {
         <HealthBadge health={health} />
       </div>
 
-      <div className="mt-5 flex gap-2">
+      <PillGlider label="Section" className="mt-5 flex w-fit bg-muted">
         {[
           { k: "campaigns", label: "Campaigns" },
           { k: "templates", label: "Templates" },
@@ -55,12 +56,14 @@ export function CampaignsBoard() {
           <button
             key={t.k}
             onClick={() => go({ tab: t.k === "campaigns" ? null : t.k, id: null })}
-            className={`rounded-full px-4 py-1.5 text-sm ${tab === t.k ? "bg-primary text-primary-foreground" : "bg-muted text-foreground/80 hover:bg-secondary"}`}
+            data-on={tab === t.k}
+            aria-pressed={tab === t.k}
+            className={pillItem(tab === t.k)}
           >
             {t.label}
           </button>
         ))}
-      </div>
+      </PillGlider>
 
       <div className="mt-5">
         {tab === "templates" ? (
@@ -77,7 +80,7 @@ export function CampaignsBoard() {
 
 function HealthBadge({ health }: { health: Health | null }) {
   if (!health) return <div className="h-12 w-56 animate-pulse rounded-2xl bg-muted" />;
-  if (!health.ok) return <div className="rounded-2xl bg-muted px-3 py-2 text-xs text-muted-foreground">WhatsApp number status unavailable</div>;
+  if (!health.ok) return <div className="rounded-2xl bg-muted px-3 py-2 text-xs text-muted-foreground">WhatsApp Number Status Unavailable</div>;
   const q = (health.quality || "").toUpperCase();
   return (
     <div className="rounded-2xl border border-border bg-card px-3 py-2 text-xs">
@@ -204,7 +207,7 @@ function NewCampaignDialog({ onClose, onCreated }: { onClose: () => void; onCrea
         </div>
         <div className="mt-4 space-y-3">
           <label className="block">
-            <span className="text-xs text-muted-foreground">Campaign name (only you see it)</span>
+            <span className="text-xs text-muted-foreground">Campaign Name (Only You See It)</span>
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="e.g. Onam sadya pre-booking" className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2.5 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-gold/60" />
           </label>
           <label className="block">
@@ -309,7 +312,7 @@ function TemplatesTab() {
       {adding && (
         <div className="mt-3 grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-3">
           <label className="block">
-            <span className="text-xs text-muted-foreground">Name (exactly as in WhatsApp Manager)</span>
+            <span className="text-xs text-muted-foreground">Name (Exactly As In WhatsApp Manager)</span>
             <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="onam_offer" className={field} />
           </label>
           <label className="block">
@@ -324,7 +327,7 @@ function TemplatesTab() {
             </select>
           </label>
           <label className="block sm:col-span-3">
-            <span className="text-xs text-muted-foreground">Header (optional)</span>
+            <span className="text-xs text-muted-foreground">Header (Optional)</span>
             <input value={form.header} onChange={(e) => setForm({ ...form, header: e.target.value })} maxLength={60} className={field} />
           </label>
           <label className="block sm:col-span-3">
@@ -332,7 +335,7 @@ function TemplatesTab() {
             <textarea value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} rows={3} maxLength={1024} className={field} />
           </label>
           <label className="block sm:col-span-2">
-            <span className="text-xs text-muted-foreground">Footer (optional)</span>
+            <span className="text-xs text-muted-foreground">Footer (Optional)</span>
             <input value={form.footer} onChange={(e) => setForm({ ...form, footer: e.target.value })} maxLength={60} className={field} />
           </label>
           <div className="flex items-end justify-end">
