@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, ExternalLink, Loader2, LogOut, Menu as MenuIcon, X } from "lucide-react";
+import { ChevronDown, ExternalLink, Globe, Loader2, LogOut, Menu as MenuIcon, X } from "lucide-react";
 import { useAuth, type Role } from "@/lib/auth-client";
 import { BrandLogo } from "@/components/site/BrandLogo";
 import { PillGlider } from "@/components/staff/PillGlider";
@@ -114,7 +114,11 @@ function Frame({ allow, children }: { allow: Role[]; children: ReactNode }) {
     await logout();
     router.push("/staff/login");
   };
-  const side = <Sidebar groups={groups} pathname={pathname} badges={badges} name={user.name || user.username || "Staff"} role={user.role === "admin" ? "Administrator" : "Kitchen"} onSignOut={signOut} />;
+  const name = user.name || user.username || "Staff";
+  const role = user.role === "admin" ? "Administrator" : "Kitchen Staff";
+  // An account simply named "Administrator" shows its login name instead of saying it twice.
+  const detail = name.toLowerCase() === role.toLowerCase() && user.username ? `Login: ${user.username}` : role;
+  const side = <Sidebar groups={groups} pathname={pathname} badges={badges} name={name} detail={detail} panel={user.role === "admin" ? "Admin Panel" : "Kitchen Panel"} onSignOut={signOut} />;
   const tabs = admin ? ADMIN_NAV.flatMap((g) => g.items).filter((i) => PHONE_TABS.includes(i.href)) : [];
   // The pill sets off as soon as a tab is tapped, not when the page has loaded.
   const here = going ?? (parent ?? item)?.href ?? "";
@@ -170,7 +174,7 @@ function Frame({ allow, children }: { allow: Role[]; children: ReactNode }) {
 
 const tabItem = (on: boolean) => `relative z-10 flex min-w-0 flex-col items-center gap-0.5 rounded-full py-1.5 text-[10.5px] font-medium transition-colors duration-300 ${on ? "text-primary-foreground" : "text-muted-foreground"}`;
 
-function Sidebar({ groups, pathname, badges, name, role, onSignOut }: { groups: NavGroup[]; pathname: string; badges: Record<string, number>; name: string; role: string; onSignOut: () => void }) {
+function Sidebar({ groups, pathname, badges, name, detail, panel, onSignOut }: { groups: NavGroup[]; pathname: string; badges: Record<string, number>; name: string; detail: string; panel: string; onSignOut: () => void }) {
   const { item: active, parent } = findActive(groups, pathname);
   const scroller = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -199,7 +203,7 @@ function Sidebar({ groups, pathname, badges, name, role, onSignOut }: { groups: 
         </span>
         <div className="leading-tight">
           <div className="font-serif text-xl">Ela &amp; Co.</div>
-          <div className="text-xs text-white/65">{role}</div>
+          <div className="text-xs text-white/65">{panel}</div>
         </div>
       </div>
       <nav ref={scroller} className="flex-1 space-y-5 overflow-y-auto px-3 pb-4 [scrollbar-color:rgb(255_255_255/0.25)_transparent] [scrollbar-width:thin]" aria-label="Main">
@@ -217,14 +221,26 @@ function Sidebar({ groups, pathname, badges, name, role, onSignOut }: { groups: 
           </div>
         ))}
       </nav>
-      <div className="border-t border-white/10 p-3">
-        <Link href="/" target="_blank" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white">
-          <ExternalLink className="h-4 w-4" /> View Website
+      <div className="space-y-2 border-t border-white/10 p-3">
+        <Link href="/" target="_blank" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-white/75 transition-colors hover:bg-white/10 hover:text-white">
+          <Globe className="h-4 w-4 shrink-0" /> View Website <ExternalLink className="ml-auto h-3.5 w-3.5 text-white/50" />
         </Link>
-        <button onClick={onSignOut} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-white/75 hover:bg-white/10 hover:text-white">
-          <LogOut className="h-4 w-4" /> Log Out <span className="ml-auto max-w-[7rem] truncate text-xs text-white/50">{name}</span>
-        </button>
+        <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.07] p-2.5">
+          <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gold-soft text-sm font-semibold text-forest-deep">
+            {initials(name)}
+          </span>
+          <div className="min-w-0 flex-1 leading-tight">
+            <div className="truncate text-sm font-medium text-white">{name}</div>
+            <div className="mt-0.5 truncate text-xs text-white/65">{detail}</div>
+          </div>
+          <button onClick={onSignOut} aria-label="Log Out" title="Log Out" className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-white/70 transition-colors hover:bg-white/15 hover:text-white">
+            <LogOut className="h-4 w-4" />
+          </button>
+        </div>
       </div>
     </div>
   );
 }
+
+/** "Anjali Menon" → "AM", "Administrator" → "A" */
+const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
