@@ -5,11 +5,12 @@ import { getSession } from "@/lib/auth";
 import { audit, actorFrom } from "@/lib/audit";
 
 const schema = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
   notes: z.string().max(2000).nullable().optional(),
   address: z.string().max(500).nullable().optional(),
 });
 
-// PATCH /api/admin/crm/[id] — admin updates CRM notes / address.
+// PATCH /api/admin/crm/[id] — admin updates a customer's name, address or pinned note.
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const s = await getSession();
   if (s?.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });

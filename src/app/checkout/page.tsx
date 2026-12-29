@@ -504,7 +504,7 @@ export default function CheckoutPage() {
                       onClick={() => setCouponOpen(true)}
                       className="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-forest sm:hidden"
                     >
-                      <TicketPercent className="h-4 w-4" /> Have a coupon code?
+                      <TicketPercent className="h-4 w-4" /> Have A Coupon Code?
                     </button>
                   )}
                   {applied ? (

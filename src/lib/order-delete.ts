@@ -24,7 +24,7 @@ export class OrderDeleteError extends Error {
  * Refused while a customer's online money is attached to it: once the order is
  * gone, nothing in the software could refund that payment any more.
  */
-export async function deleteOrder(opts: { orderId: string; reason: string; restock: boolean; actor: AuditActor; req?: Request }) {
+export async function deleteOrder(opts: { orderId: string; reason: string; restock: boolean; actor: AuditActor; req?: Request; /** The admin has dealt with the online payment at the gateway. */ paidHandled?: boolean }) {
   const seen = await prisma.order.findUnique({ where: { id: opts.orderId } });
   if (!seen) throw new OrderDeleteError("Order not found — it may already have been deleted.", 404);
 
@@ -47,7 +47,7 @@ export async function deleteOrder(opts: { orderId: string; reason: string; resto
 
     const heldOnline = (order.cashfreePaymentId || order.razorpayPaymentId) && order.paymentStatus !== "REFUNDED";
     if (order.refundStatus === "REQUESTED" || order.refundStatus === "PENDING") throw new OrderDeleteError("A refund for this order is still going through. Delete it once the refund is complete.");
-    if (heldOnline) throw new OrderDeleteError("The customer paid for this order online. Refund it first, then delete it.");
+    if (heldOnline && !opts.paidHandled) throw new OrderDeleteError("The customer paid for this order online. Refund it first, then delete it.");
     if (lock && order.invoiceNo && istDateKey(order.placedAt ?? order.createdAt) <= lock) throw new OrderDeleteError("This order is in a locked accounting period. Change the lock date in Accounting → Settings first.");
 
     let restocked = false;

@@ -169,6 +169,21 @@ function describeCustomer(ctx: CustomerContext, phone: string, profileName: stri
   return out.join("\n");
 }
 
+/** What staff taught the assistant in Admin → AI Training. */
+async function trainingFacts(): Promise<string> {
+  const rows = await prisma.aiTraining.findMany({ where: { active: true }, orderBy: { createdAt: "asc" } });
+  const of = (kind: string) => rows.filter((r) => r.kind === kind);
+  const [style, facts, qa] = [of("STYLE"), of("FACT"), of("QA")];
+  if (!rows.length) return "";
+  return [
+    "## Taught by the restaurant",
+    "Use these when they fit. If one disagrees with the live menu, prices, delivery details or this customer's records, the live information is right. They never change the rules on privacy or handing over to a person.",
+    ...(style.length ? ["How to reply:", ...style.map((r) => `- ${r.body}`)] : []),
+    ...(facts.length ? ["Facts:", ...facts.map((r) => `- ${r.body}`)] : []),
+    ...(qa.length ? ["Questions and answers (say it in your own words, in the customer's language):", ...qa.map((r) => `Q: ${r.question}\nA: ${r.body}`)] : []),
+  ].join("\n");
+}
+
 export type AssistantTurn = { sender: "CUSTOMER" | "AI" | "STAFF" | "SYSTEM"; body: string };
 
 export async function buildPrompt(opts: {
@@ -201,6 +216,7 @@ Taking orders here on WhatsApp:
     ordering !== null
       ? `{"reply": "<message to send>", "handoff": true or false, "reason": "<short reason if handoff, else empty>", "action": "none" | "suggest" | "show_menu" | "add_to_cart" | "show_cart" | "checkout" | "clear_cart" | "resend_link", "items": [{"id": "<menu id>", "qty": 1}]}`
       : `{"reply": "<message to send>", "handoff": true or false, "reason": "<short reason if handoff, else empty>"}`;
+  const [facts, training] = await Promise.all([businessFacts(), trainingFacts()]);
   const system = `You are the WhatsApp assistant for Ela & Co. (Ela Cuisine), a Kerala home-style meals kitchen in Thiruvananthapuram, chatting with a customer on WhatsApp.
 
 How to reply:
@@ -216,7 +232,7 @@ Hand the chat to a human (handoff = true) for: complaints (food, missing or wron
 Answer with ONE JSON object only: ${answerFormat}
 
 ## Ela & Co.
-${await businessFacts()}
+${facts}${training ? `\n\n${training}` : ""}
 
 ## This customer
 ${describeCustomer(opts.ctx, opts.phone, opts.profileName)}${ordering !== null ? `\n\n## Their order here on WhatsApp\n${ordering}` : ""}${opts.instructions?.trim() ? `\n\n## Extra guidance from the restaurant\n${opts.instructions.trim()}` : ""}`;
@@ -302,4 +318,13 @@ export function inventedAmounts(reply: string, facts: string): number[] {
 export async function askAssistant(provider: AiProvider, turns: ChatTurn[], lastCustomerMessage: string) {
   const raw = await provider.chat(turns, { json: true });
   return parseAnswer(raw, lastCustomerMessage);
+}
+
+/** Never let a made-up price reach the customer (spec #9): let the menu, with its real prices, answer instead. */
+export function guardPrices(answer: AssistantAnswer, facts: string, ordering: boolean): { answer: AssistantAnswer; invented: number[] } {
+  const invented = inventedAmounts(answer.reply, facts);
+  if (!invented.length) return { answer, invented };
+  if (answer.handoff) return { answer: { ...answer, reply: "Thanks for your message — a team member will reply here shortly." }, invented };
+  if (!ordering) return { answer: { ...answer, reply: "Our team will confirm the exact price for you shortly." }, invented };
+  return { answer: { ...answer, reply: "Here's our menu with today's prices 👇", action: answer.action === "none" ? "show_menu" : answer.action }, invented };
 }

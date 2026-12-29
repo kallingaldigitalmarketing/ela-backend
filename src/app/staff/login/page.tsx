@@ -88,7 +88,7 @@ export default function StaffLoginPage() {
         </form>
 
         <div className="mt-8 pt-6 border-t border-border text-center text-xs text-muted-foreground">
-          Are you a customer?{" "}
+          Are You A Customer?{" "}
           <Link href="/login" className="text-forest underline underline-offset-4">
             WhatsApp Login
           </Link>

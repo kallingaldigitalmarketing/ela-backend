@@ -1,12 +1,8 @@
-"use client";
+import type { Metadata } from "next";
+import { CrmBoard } from "@/components/staff/crm/CrmBoard";
 
-import { StaffShell } from "@/components/staff/StaffShell";
-import { CrmBoard } from "@/components/staff/CrmBoard";
+export const metadata: Metadata = { title: "CRM" };
 
-export default function AdminCrmPage() {
-  return (
-    <StaffShell allow={["admin"]}>
-      <CrmBoard />
-    </StaffShell>
-  );
+export default function Page() {
+  return <CrmBoard />;
 }

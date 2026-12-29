@@ -52,8 +52,13 @@ Cormorant Garamond).
   payment history, and trigger today's generation manually
 - **Delivery schedule** — order cut-off time, service weekdays, booking window, and
   the delivery time slots customers choose from (individually closable per date)
-- **CRM** — customer directory with order history, lifetime spend, preferred payment,
-  last activity and internal notes
+- **CRM** (Admin → CRM) — one card per phone number, so nobody appears twice. Each card
+  holds the full history: orders, payments, WhatsApp chats and order updates, WhatsApp and
+  phone **calls** (logged by staff), complaints, memberships, notes and **follow-up reminders**
+- **AI Training** (Admin → AI Training) — teach the WhatsApp assistant questions and
+  answers, facts and how to reply, and try it in a practice chat that sends nothing
+- **Clear Records** (Admin → Settings) — wipe trial orders, customers, chats and other
+  records before going live; menu, settings, staff and the audit log stay
 - **Reviews** — publish/unpublish/edit/delete testimonials + a shareable
   **review-collection link** with a moderation queue
 - **Support** — all complaints with filters, threaded replies, **internal notes**,
@@ -112,7 +117,7 @@ Cormorant Garamond).
 - **Edge middleware** guarding `/admin`, `/kitchen`, `/orders`
 - JWT httpOnly session cookies (jose), bcrypt staff passwords, Zod validation
 - Security headers, SEO (`robots`, `sitemap`, `manifest`), `next/image` optimization
-- **Automated end-to-end test** (680+ checks) covering every module above, run against
+- **Automated end-to-end test** (720+ checks) covering every module above, run against
   local stand-ins for WhatsApp, OpenAI/Ollama, Razorpay and Cashfree (nothing real is
   ever messaged or charged)
 - Uploads stored in Postgres (2 MB/file cap) — no external object store to configure
@@ -429,7 +434,13 @@ The dev fallback prints OTPs to the server console. To deliver them for real:
 | GET    | `/api/admin/accounting/banking` | admin | Balances and account statement |
 | GET/PUT | `/api/admin/accounting/settings` | admin | GST and lock date |
 | GET    | `/api/admin/crm`            | admin    | Customer directory + aggregates      |
-| PATCH  | `/api/admin/crm/[id]`       | admin    | Save CRM notes / address             |
+| POST   | `/api/admin/crm`            | admin    | Add a customer (or find their card)  |
+| PATCH  | `/api/admin/crm/[id]`       | admin    | Save name / address / pinned note    |
+| GET    | `/api/admin/crm/card/[phone]` | admin  | One customer's card and full history |
+| POST   | `/api/admin/crm/activity`   | admin    | Log a call or note (`/[id]` to change or delete) |
+| GET/POST | `/api/admin/ai/training`  | admin    | What the assistant was taught (`/[id]` to change or delete) |
+| POST   | `/api/admin/ai/try`         | admin    | Practice chat; nothing is sent       |
+| GET/POST | `/api/admin/records`      | admin    | Count / clear trial records          |
 | GET    | `/api/reviews`              | public   | Published reviews (`?all=1` admin)   |
 | POST   | `/api/reviews`              | admin    | Add a review                         |
 | PATCH/DELETE | `/api/reviews/[id]`   | admin    | Edit / publish / delete a review     |

@@ -23,6 +23,52 @@ model Customer {
   tickets       Ticket[]
   subscriptions Subscription[]
   conversations WaConversation[]
+  activities    CustomerActivity[]
+  /// signup (WhatsApp login or order) | staff (added by hand in the CRM)
+  source        String           @default("signup")
+}
+
+/// A call or note staff logged on a customer's CRM card. Never shown to the AI.
+model CustomerActivity {
+  id             String    @id @default(cuid())
+  customer       Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId     String
+  /// CALL | NOTE
+  kind           String
+  /// Calls only: INCOMING | OUTGOING
+  direction      String?
+  /// Calls only: WHATSAPP | PHONE
+  channel        String?
+  /// Calls only: ANSWERED | MISSED
+  outcome        String?
+  minutes        Int?
+  body           String?
+  /// Calls are kept to the minute, so the same call can't be logged twice.
+  at             DateTime
+  followUpOn     DateTime? @db.Date
+  followUpDoneAt DateTime?
+  createdBy      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([customerId, kind, at])
+  @@index([followUpOn])
+}
+
+/// What the restaurant has taught the WhatsApp assistant (Admin → AI Training).
+model AiTraining {
+  id        String   @id @default(cuid())
+  /// QA | FACT | STYLE
+  kind      String
+  /// QA only: what a customer might ask.
+  question  String?
+  body      String
+  active    Boolean  @default(true)
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([kind])
 }
 
 /// One-time passwords for customer login.

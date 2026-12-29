@@ -211,7 +211,7 @@ export default function CustomerLoginPage() {
         )}
 
         <div className="mt-8 pt-6 border-t border-border text-center text-xs text-muted-foreground">
-          Staff member?{" "}
+          Staff Member?{" "}
           <Link href="/staff/login" className="text-forest underline underline-offset-4">
             Admin / Kitchen Login
           </Link>

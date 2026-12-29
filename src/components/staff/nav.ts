@@ -1,5 +1,5 @@
 import {
-  BarChart3, BookOpen, CalendarClock, ChefHat, ClipboardList, Contact, Crown, FileText, Globe, HandCoins, Landmark, LayoutDashboard, LifeBuoy, ListTree, MapPin,
+  BarChart3, BookOpen, CalendarClock, ChefHat, ClipboardList, Contact, Crown, FileText, Globe, GraduationCap, HandCoins, Landmark, LayoutDashboard, LifeBuoy, ListTree, MapPin,
   Megaphone, MessageCircle, MessagesSquare, PieChart, Receipt, ScrollText, Settings, SlidersHorizontal, Star, Store, TicketPercent, Users, UtensilsCrossed, Wallet, type LucideIcon,
 } from "lucide-react";
 
@@ -41,8 +41,9 @@ export const ADMIN_NAV: NavGroup[] = [
   {
     label: "Customers",
     items: [
-      { href: "/admin/crm", label: "Customers", icon: Contact },
+      { href: "/admin/crm", label: "CRM", icon: Contact },
       { href: "/admin/whatsapp", label: "WhatsApp", icon: MessagesSquare },
+      { href: "/admin/ai-training", label: "AI Training", icon: GraduationCap },
       { href: "/admin/campaigns", label: "Bulk WhatsApp", icon: Megaphone },
       { href: "/admin/notifications", label: "WhatsApp Log", icon: MessageCircle },
       { href: "/admin/complaints", label: "Support", icon: LifeBuoy },

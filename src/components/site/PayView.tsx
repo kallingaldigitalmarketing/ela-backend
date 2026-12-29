@@ -202,7 +202,7 @@ export function PayView({ order, token, blocker, gatewayLabel }: { order: PayOrd
                   </button>
                   {order.paymentStatus === "FAILED" && <p className="mt-2 text-center text-xs text-destructive">The last attempt didn&apos;t go through — you can try again.</p>}
                   <button onClick={() => router.refresh()} className="mx-auto mt-3 flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
-                    <RefreshCw className="h-3.5 w-3.5" /> Already paid? Check again
+                    <RefreshCw className="h-3.5 w-3.5" /> Already Paid? Check Again
                   </button>
                   <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
                     <ShieldCheck className="h-3.5 w-3.5" /> Processed securely by {gatewayLabel}. We never see your card or UPI PIN.

@@ -43,7 +43,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
           ? { orders: { some: { placedAt: { gte: since } } } }
           : parsed.data.crm === "members"
             ? { subscriptions: { some: { status: "ACTIVE" } } }
-            : {},
+            : // Someone staff only added by hand (a caller) never signed up with us.
+              { NOT: { source: "staff", orders: { none: {} } } },
     select: { id: true, phone: true, name: true },
     take: 5000,
   });
