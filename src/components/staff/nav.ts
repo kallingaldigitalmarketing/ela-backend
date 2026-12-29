@@ -22,10 +22,11 @@ export const ACCOUNTING_NAV: NavItem[] = [
 ];
 
 export const ADMIN_NAV: NavGroup[] = [
+  { label: "Overview", items: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard }] },
   {
     label: "Operations",
     items: [
-      { href: "/admin", label: "Orders", icon: ClipboardList },
+      { href: "/admin/orders", label: "Orders", icon: ClipboardList },
       { href: "/admin/menu", label: "Menu", icon: UtensilsCrossed },
       { href: "/admin/schedule", label: "Schedule", icon: CalendarClock },
       { href: "/admin/locations", label: "Locations", icon: MapPin },
@@ -70,7 +71,7 @@ export const ADMIN_NAV: NavGroup[] = [
 export const KITCHEN_NAV: NavGroup[] = [{ label: "Kitchen", items: [{ href: "/kitchen", label: "Kitchen Board", icon: ChefHat }] }];
 
 /** The four sections kept one tap away on phones. */
-export const PHONE_TABS = ["/admin", "/admin/accounts", "/admin/menu", "/admin/whatsapp"];
+export const PHONE_TABS = ["/admin", "/admin/orders", "/admin/accounts", "/admin/whatsapp"];
 
 /** The nav item a page belongs to (the longest matching address), with its parent. */
 export function findActive(groups: NavGroup[], pathname: string): { item: NavItem | null; parent: NavItem | null } {

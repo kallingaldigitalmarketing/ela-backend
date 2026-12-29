@@ -57,6 +57,15 @@ Cormorant Garamond).
   phone **calls** (logged by staff), complaints, memberships, notes and **follow-up reminders**
 - **AI Training** (Admin → AI Training) — teach the WhatsApp assistant questions and
   answers, facts and how to reply, and try it in a practice chat that sends nothing
+- **Dashboard** (`/admin`, the first page) — the whole business in charts for today, 7, 30 or
+  90 days, or 12 months: sales, order status, payments, order sources, delivery areas, best
+  sellers, busy hours, new and returning customers, income and expenses, costs, WhatsApp
+  messages and calls, plus what needs someone now. Every chart can be read as a table.
+  Money comes from the books, so it agrees with Accounting. Orders are at `/admin/orders`.
+- **Admin app** (`/staff/app`, linked from the website footer and staff login) — installs the
+  admin panel as its own app on Android, computers (Chrome or Edge) and iPhone (Safari →
+  Share → Add To Home Screen). It is an installable web app, so it updates with the website;
+  it keeps no staff data on the device and needs a connection.
 - **Test Mode** (Admin → Settings) — practise in one admin's browser on a separate copy of
   the tables (its own Postgres schema): pretend payments, no messages sent, invoices marked
   `TEST-`. Turning it off drops the copy, so everything made in it is gone
@@ -120,7 +129,7 @@ Cormorant Garamond).
 - **Edge middleware** guarding `/admin`, `/kitchen`, `/orders`
 - JWT httpOnly session cookies (jose), bcrypt staff passwords, Zod validation
 - Security headers, SEO (`robots`, `sitemap`, `manifest`), `next/image` optimization
-- **Automated end-to-end test** (760+ checks) covering every module above, run against
+- **Automated end-to-end test** (770+ checks) covering every module above, run against
   local stand-ins for WhatsApp, OpenAI/Ollama, Razorpay and Cashfree (nothing real is
   ever messaged or charged)
 - Uploads stored in Postgres (2 MB/file cap) — no external object store to configure
@@ -419,6 +428,7 @@ The dev fallback prints OTPs to the server console. To deliver them for real:
 | POST   | `/api/payments/verify`      | customer | **Verify Razorpay signature**        |
 | GET    | `/api/settings`             | public   | Store open state                     |
 | PATCH  | `/api/settings`             | admin    | Open/close store                     |
+| GET    | `/api/admin/dashboard`      | admin    | Dashboard figures (`?range=today\|7d\|30d\|90d\|12m`) |
 | GET    | `/api/admin/analytics`      | admin    | Sales series, top items, summary     |
 | GET    | `/api/admin/audit`          | admin    | Audit log (filter by action / search)|
 | GET/POST | `/api/staff`              | admin    | List / create kitchen staff          |

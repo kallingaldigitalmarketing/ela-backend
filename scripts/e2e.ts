@@ -3334,6 +3334,41 @@ async function main() {
     await live.$disconnect();
   }
 
+  // ---------- Dashboard and admin app ----------
+  section("Dashboard and admin app");
+  {
+    const pc = new PrismaClient();
+    type Dash = { buckets: { key: string }[]; kpis: { sales: { now: number }; orders: { now: number }; income: number; expense: number; profit: number }; attention: { active: number; owed: number }; sales: number[]; orders: number[]; money: { income: number[]; expense: number[] } | null; whatsapp: { received: number[]; sent: number[] }; hours: { value: number }[]; status: { label: string; value: number }[]; methods: { value: number }[]; sources: { value: number }[]; areas: { value: number }[]; buyers: { value: number }[]; costs: { value: number }[] };
+    const get = async (range: string, c: Client = admin) => {
+      const r = await c.fetch(`/api/admin/dashboard?range=${range}`);
+      return { status: r.status, d: (await r.json()) as Dash };
+    };
+    for (const [who, name] of [[kitchen, "kitchen staff"], [customer, "a customer"], [new Client(), "a visitor"]] as const) ok((await get("30d", who)).status === 403, `${name} can't read the dashboard → 403`);
+    const add = (xs: number[]) => xs.reduce((n, x) => n + x, 0);
+    const vals = (xs: { value: number }[]) => add(xs.map((x) => x.value));
+    const all = Object.fromEntries(await Promise.all(["today", "7d", "30d", "90d", "12m"].map(async (r) => [r, (await get(r)).d]))) as Record<string, Dash>;
+    ok(Object.entries({ today: 24, "7d": 7, "30d": 30, "90d": 13, "12m": 12 }).every(([r, n]) => all[r].buckets.length === n), "each period has the right number of columns");
+    ok(Object.values(all).every((d) => [vals(d.methods), vals(d.sources), add(d.sales)].every((n) => n === d.kpis.sales.now) && [vals(d.areas), vals(d.hours), add(d.orders)].every((n) => n === d.kpis.orders.now)), "every chart adds up to the totals above it");
+    ok(Object.values(all).every((d) => d.kpis.profit === d.kpis.income - d.kpis.expense), "profit is income less expenses");
+    const midnight = new Date(new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10) + "T00:00:00+05:30");
+    const real = (await pc.order.findMany({ where: { source: { not: "subscription" }, status: { notIn: ["CANCELLED", "PENDING"] }, paymentStatus: { not: "REFUNDED" } } })).filter((o) => (o.placedAt ?? o.createdAt) >= midnight);
+    ok(real.length > 0 && all.today.kpis.orders.now === real.length && all.today.kpis.sales.now === add(real.map((o) => o.total)), `today's sales match the orders (${all.today.kpis.orders.now} of ${real.length})`);
+    ok(add(all.today.whatsapp.received) + add(all.today.whatsapp.sent) === (await pc.waMessage.count({ where: { createdAt: { gte: midnight } } })), "so do WhatsApp messages");
+    const ov = (await (await admin.fetch("/api/admin/accounting/overview")).json()) as { month: { income: number; expense: number }; receivables: { total: number } };
+    const last = all["12m"].money!;
+    ok(last.income[11] === Math.round(ov.month.income / 100) && last.expense[11] === Math.round(ov.month.expense / 100) && all["12m"].attention.owed === Math.round(ov.receivables.total / 100), "income, expenses and money owed match Accounting");
+    ok((await get("nonsense")).d.buckets.length === 30, "an unknown period shows 30 days");
+    await pc.$disconnect();
+
+    const text = async (path: string, c: Client = new Client()) => (await c.fetch(path)).text();
+    ok((await text("/admin", admin)).includes("/admin.webmanifest") && (await (await admin.fetch("/admin/orders")).status) === 200, "the dashboard is the first page and orders have their own");
+    ok((await new Client().fetch("/admin/orders")).status === 307, "the orders page needs a login");
+    const m = JSON.parse(await text("/admin.webmanifest")) as { id: string; start_url: string; display: string; icons: { src: string }[] };
+    ok(m.id === "/admin" && m.start_url === "/admin" && m.display === "standalone" && (await Promise.all(m.icons.map((i) => new Client().fetch(i.src)))).every((r) => r.status === 200), "the admin app has its own name, start page and icons");
+    ok((await text("/staff/app")).includes("Ela Admin App") && (await text("/")).includes('href="/staff/app"'), "it can be downloaded from the website");
+    ok(!(await text("/")).includes("/admin.webmanifest"), "and the customer website stays its own app");
+  }
+
   // ---------- Clear records ----------
   section("Clear Records before going live");
   {

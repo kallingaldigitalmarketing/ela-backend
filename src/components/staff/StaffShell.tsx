@@ -3,8 +3,9 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, ExternalLink, Globe, Loader2, LogOut, Menu as MenuIcon, X } from "lucide-react";
+import { ChevronDown, Download, ExternalLink, Globe, Loader2, LogOut, Menu as MenuIcon, X } from "lucide-react";
 import { useAuth, type Role } from "@/lib/auth-client";
+import { inApp } from "@/components/staff/InstallApp";
 import { BrandLogo } from "@/components/site/BrandLogo";
 import { PillGlider } from "@/components/staff/PillGlider";
 import { ADMIN_NAV, findActive, KITCHEN_NAV, PHONE_TABS, type NavGroup, type NavItem } from "@/components/staff/nav";
@@ -178,6 +179,8 @@ const tabItem = (on: boolean) => `relative z-10 flex min-w-0 flex-col items-cent
 function Sidebar({ groups, pathname, badges, name, detail, panel, onSignOut }: { groups: NavGroup[]; pathname: string; badges: Record<string, number>; name: string; detail: string; panel: string; onSignOut: () => void }) {
   const { item: active, parent } = findActive(groups, pathname);
   const scroller = useRef<HTMLElement>(null);
+  const [installed, setInstalled] = useState(true);
+  useEffect(() => setInstalled(inApp()), []);
   useEffect(() => {
     scroller.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
   }, [pathname]);
@@ -226,6 +229,11 @@ function Sidebar({ groups, pathname, badges, name, detail, panel, onSignOut }: {
         <Link href="/" target="_blank" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-white/75 transition-colors hover:bg-white/10 hover:text-white">
           <Globe className="h-4 w-4 shrink-0" /> View Website <ExternalLink className="ml-auto h-3.5 w-3.5 text-white/50" />
         </Link>
+        {!installed && (
+          <Link href="/staff/app" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-white/75 transition-colors hover:bg-white/10 hover:text-white">
+            <Download className="h-4 w-4 shrink-0" /> Download App
+          </Link>
+        )}
         <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.07] p-2.5">
           <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gold-soft text-sm font-semibold text-forest-deep">
             {initials(name)}

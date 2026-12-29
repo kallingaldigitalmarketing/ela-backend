@@ -128,6 +128,10 @@ export function Footer({ info: given }: { info?: PublicSiteInfo }) {
         </div>
 
         <nav aria-label="Policies" className="mt-16 flex flex-wrap gap-x-6 gap-y-3 text-sm text-ivory/70">
+          {/* A full page load, so the browser offers the admin app and not the customer one. */}
+          <a href="/staff/app" className="order-last hover:text-gold">
+            Admin App
+          </a>
           {POLICY_LINKS.map((l) => (
             <Link key={l.href} href={l.href} className="hover:text-gold">
               {l.label}
