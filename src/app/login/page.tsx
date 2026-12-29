@@ -59,6 +59,11 @@ export default function CustomerLoginPage() {
         throw new Error(data.error || "Could not send code");
       }
       setStep("otp");
+      if (data.testCode) {
+        setCode(data.testCode);
+        toast.success("Test code filled in. No message was sent.");
+        return;
+      }
       setDevHint(data.via === "console");
       toast.success(data.via === "console" ? "OTP generated — check the server console" : "OTP sent to your WhatsApp");
     } catch (err) {

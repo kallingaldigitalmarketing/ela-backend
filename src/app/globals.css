@@ -240,3 +240,17 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-alert-pop { animation: none; }
 }
+
+/* Test Mode: a bar above everything, with the page and its fixed parts moved down to fit. */
+.test-bar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 2.75rem;
+  z-index: 70;
+}
+html[data-test-mode] body {
+  padding-top: 2.75rem;
+}
+html[data-test-mode] :is(.fixed, .sticky):is(.top-0, .inset-0, .inset-y-0):not(.test-bar) {
+  top: 2.75rem;
+}

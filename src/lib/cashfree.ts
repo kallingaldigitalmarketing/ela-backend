@@ -1,5 +1,6 @@
 import "server-only";
 import crypto from "node:crypto";
+import { isTest } from "./test-token";
 
 /**
  * Cashfree Payment Gateway (REST, API version 2026-01-01). The App ID and
@@ -52,6 +53,7 @@ export class CashfreeError extends Error {
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown, idempotencyKey?: string): Promise<T> {
   const { appId, secret, base, configured } = config();
   if (!configured) throw new CashfreeError("Cashfree is not set up on this server (CASHFREE_APP_ID / CASHFREE_SECRET_KEY).");
+  if (isTest()) throw new CashfreeError("Cashfree is not used in Test Mode.");
   let res: Response;
   try {
     res = await fetch(`${base}${path}`, {

@@ -2,6 +2,7 @@ import "server-only";
 import crypto from "node:crypto";
 import { after } from "next/server";
 import { prisma } from "./db";
+import { isTest } from "./test-token";
 import { audit, type AuditActor } from "./audit";
 import { razorpay } from "./razorpay";
 import { CashfreeError, cashfreeConfigured, cashfreeMode, createCashfreeOrder, createCashfreeRefund, getCashfreeOrder, getCashfreePayments, type CashfreeMode, type CashfreeOrder } from "./cashfree";
@@ -300,6 +301,12 @@ async function finishPaidOrder(orderId: string, opts: { gateway: Gateway; paymen
   return { ok: true, order: updated, already: false };
 }
 
+/** Test Mode: the payment succeeds at once, without a gateway. */
+export async function payInTest(order: { id: string; paymentMethod: string; total: number; codBalanceDue: number }, gateway: Gateway, actor: AuditActor, req?: Request) {
+  if (!isTest()) throw new Error("Pretend payments only exist in Test Mode.");
+  return settleOrderPayment({ orderId: order.id, gateway, paymentId: `test-${order.id}`, amount: onlineAmountDue(order), via: "checkout", actor, req });
+}
+
 export type PaymentCheck = { paid: boolean; status: string; order?: Awaited<ReturnType<typeof finalizeOrder>> };
 
 const FAILED_STATES = ["FAILED", "USER_DROPPED", "CANCELLED", "VOID"];
@@ -406,6 +413,9 @@ export async function refundOrder(opts: { orderId: string; manual: boolean; note
   try {
     if (opts.manual) {
       status = "MANUAL";
+    } else if (isTest()) {
+      status = "SUCCESS";
+      refundId = `test-rf-${order.id}`;
     } else if (gateway === "cashfree") {
       refundId = `rf-${order.id}`;
       const r = await createCashfreeRefund(order.cashfreeOrderId!, { refundId, amount, note: opts.note || `Refund for order ${ref}` });

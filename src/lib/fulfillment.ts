@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "./db";
 import { audit } from "./audit";
+import { isTest } from "./test-token";
 
 /** Thrown when a stocked dish ran out between adding to cart and confirming. */
 export class OutOfStockError extends Error {
@@ -64,7 +65,7 @@ export async function finalizeOrder(orderId: string, opts: { strict?: boolean } 
       update: { value: { increment: 1 } },
       create: { name: "invoice", value: 1 },
     });
-    const invoiceNo = "ELA-" + String(counter.value).padStart(5, "0");
+    const invoiceNo = (isTest() ? "TEST-" : "ELA-") + String(counter.value).padStart(5, "0");
 
     return tx.order.update({
       where: { id: orderId },

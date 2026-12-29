@@ -1,6 +1,6 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
-import { prisma } from "./db";
+import { prisma, table } from "./db";
 import { audit, type AuditActor } from "./audit";
 import { istDateKey } from "./delivery";
 import { lockDate } from "./accounting/guard";
@@ -41,7 +41,7 @@ export async function deleteOrder(opts: { orderId: string; reason: string; resto
 
   const { order, restocked } = await prisma.$transaction(async (tx) => {
     // Hold the row, so a payment arriving now waits and then finds no order.
-    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Order" WHERE "id" = ${opts.orderId} FOR UPDATE`);
+    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM ${table("Order")} WHERE "id" = ${opts.orderId} FOR UPDATE`);
     const order = await tx.order.findUnique({ where: { id: opts.orderId }, include: { items: true, receipts: true, tickets: { select: { ticketNo: true } } } });
     if (!order) throw new OrderDeleteError("Order not found — it may already have been deleted.", 404);
 

@@ -7,6 +7,7 @@ import { WhatsAppNotifySettings } from "@/components/staff/WhatsAppNotifySetting
 import { AiSettings } from "@/components/staff/AiSettings";
 import { CodSettings } from "@/components/staff/CodSettings";
 import { PaymentSettings } from "@/components/staff/PaymentSettings";
+import { TestModeSettings } from "@/components/staff/TestModeSettings";
 import { ClearRecords } from "@/components/staff/ClearRecords";
 import { WhatsAppOrderingSettings } from "@/components/staff/WhatsAppOrderingSettings";
 
@@ -16,6 +17,7 @@ export default function AdminSettingsPage() {
       <h1 className="font-serif text-3xl text-foreground">Settings</h1>
       <p className="mt-1 text-sm text-muted-foreground">How the kitchen works day to day.</p>
       <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <TestModeSettings />
         <OrderAlertSettings />
         <ScanWorkflowSettings />
         <WhatsAppNotifySettings />

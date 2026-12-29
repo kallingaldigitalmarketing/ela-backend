@@ -33,6 +33,8 @@ type AuthCtx = {
   user: ClientUser | null;
   membership: Membership;
   loading: boolean;
+  /** This browser is in Test Mode. */
+  test: boolean;
   refresh: () => Promise<void>;
   logout: () => Promise<void>;
 };
@@ -42,12 +44,16 @@ const Ctx = createContext<AuthCtx | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<ClientUser | null>(null);
   const [membership, setMembership] = useState<Membership>(NO_MEMBERSHIP);
+  const [test, setTest] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
     try {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
       const data = await res.json();
+      // Turned off on another device: start again on the real records.
+      if (data.testEnded) return window.location.reload();
+      setTest(data.test === true);
       setUser(data.user ?? null);
       setMembership(data.membership ?? NO_MEMBERSHIP);
     } catch {
@@ -61,6 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
+    setTest(false);
     setMembership(NO_MEMBERSHIP);
   }, []);
 
@@ -68,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refresh();
   }, [refresh]);
 
-  return <Ctx.Provider value={{ user, membership, loading, refresh, logout }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ user, membership, loading, test, refresh, logout }}>{children}</Ctx.Provider>;
 }
 
 export function useAuth() {

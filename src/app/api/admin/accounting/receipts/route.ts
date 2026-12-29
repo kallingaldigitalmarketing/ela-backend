@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prisma } from "@/lib/db";
+import { prisma, table } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { AccountingError, adminRoute, assertAccount, assertNotFuture, assertOpen, day, money, readBody, rs, text } from "@/lib/accounting/guard";
 import { loadBooks, orderSelect, toLedgerOrder } from "@/lib/accounting/books";
@@ -58,7 +58,7 @@ export const POST = adminRoute(async ({ req, actor }) => {
   const done = await prisma.$transaction(
     async (tx) => {
       // Locked in a fixed order, so the same cash can't be recorded twice by two clicks.
-      await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM ${table("Order")} WHERE "id" = ANY(${ids}) ORDER BY "id" FOR UPDATE`;
       const orders = (await tx.order.findMany({ where: { id: { in: ids } }, select: orderSelect })).map(toLedgerOrder);
       if (orders.length !== ids.length) throw new AccountingError("One of these invoices no longer exists. Refresh and try again.", 404);
       const out: { ref: string; amount: number }[] = [];

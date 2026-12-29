@@ -4,6 +4,7 @@ import { CartProvider } from "@/lib/cart";
 import { AuthProvider } from "@/lib/auth-client";
 import { CartSheet } from "@/components/site/CartSheet";
 import { PremiumTheme } from "@/components/site/PremiumTheme";
+import { TestModeBar } from "@/components/staff/TestModeBar";
 import { Toaster } from "sonner";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.elaandco.com";
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <AuthProvider>
           <PremiumTheme />
+          <TestModeBar />
           <CartProvider>
             {children}
             <CartSheet />
