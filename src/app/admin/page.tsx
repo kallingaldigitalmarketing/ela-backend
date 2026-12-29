@@ -1,16 +1,10 @@
-"use client";
-
 import { StaffShell } from "@/components/staff/StaffShell";
-import { OrdersBoard } from "@/components/staff/OrdersBoard";
-import { StoreToggle } from "@/components/staff/StoreToggle";
+import { Dashboard } from "@/components/staff/dash/Dashboard";
 
-export default function AdminOrdersPage() {
+export default function AdminHomePage() {
   return (
     <StaffShell allow={["admin"]}>
-      <div className="mb-6">
-        <StoreToggle />
-      </div>
-      <OrdersBoard showStats />
+      <Dashboard />
     </StaffShell>
   );
 }

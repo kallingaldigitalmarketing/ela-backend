@@ -92,6 +92,9 @@ export default function StaffLoginPage() {
           <Link href="/login" className="text-forest underline underline-offset-4">
             WhatsApp Login
           </Link>
+          <Link href="/staff/app" className="mt-3 block text-forest underline underline-offset-4">
+            Download The Admin App
+          </Link>
         </div>
       </div>
     </main>
