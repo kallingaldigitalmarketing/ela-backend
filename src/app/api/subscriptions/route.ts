@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { addCycle } from "@/lib/membership";
 import { razorpay } from "@/lib/razorpay";
+import { isTest } from "@/lib/test-token";
 import { audit, actorFrom } from "@/lib/audit";
 import { addDays, istDateKey, toDbDate } from "@/lib/delivery";
 import { activeGateway } from "@/lib/payments";
@@ -110,6 +112,16 @@ export async function POST(req: Request) {
     startDate: isMeal ? toDbDate(startKey) : null,
     endDate: isMeal && endKey ? toDbDate(endKey) : null,
   };
+
+  // Test Mode: active at once, with no AutoPay set up anywhere.
+  if (isTest()) {
+    const now = new Date();
+    const subscription = await prisma.subscription.create({
+      data: { customerId: customer.id, planId: plan.id, status: "ACTIVE", startedAt: now, currentEnd: addCycle(now, plan.interval, plan.intervalCount), ...mealFields, charges: { create: { amount: plan.price } } },
+    });
+    await audit({ actor: actorFrom(s), action: "subscription.activated", entityType: "subscription", entityId: subscription.id, summary: `Test membership "${plan.name}" activated`, req });
+    return NextResponse.json({ subscription, gateway: "test" });
+  }
 
   if (gateway === "cashfree") {
     const subscription = await prisma.subscription.create({

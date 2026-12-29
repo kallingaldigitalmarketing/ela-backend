@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { livePrisma, prisma } from "@/lib/db";
+import { isTest } from "@/lib/test-token";
 import { getSession } from "@/lib/auth";
 
 export const runtime = "nodejs";
@@ -16,7 +17,10 @@ export const runtime = "nodejs";
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
 
-  const asset = await prisma.mediaAsset.findUnique({ where: { id } });
+  // Test Mode borrows the shop's real public files (menu photos, the alert sound) rather than copying them.
+  const asset =
+    (await prisma.mediaAsset.findUnique({ where: { id } })) ??
+    (isTest() ? await livePrisma.mediaAsset.findFirst({ where: { id, kind: { notIn: ["ticket", "receipt"] } } }) : null);
   if (!asset) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   if (asset.kind === "ticket") {
@@ -45,7 +49,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     "Content-Disposition": `inline; filename="${encodeURIComponent(asset.filename)}"`,
     "Accept-Ranges": "bytes",
     // Content is immutable per id; public assets can sit on the CDN.
-    "Cache-Control": asset.kind === "ticket" || asset.kind === "receipt" ? "private, max-age=3600" : "public, max-age=31536000, immutable",
+    "Cache-Control": asset.kind === "ticket" || asset.kind === "receipt" || isTest() ? "private, max-age=3600" : "public, max-age=31536000, immutable",
   };
 
   const range = req.headers.get("range")?.match(/^bytes=(\d*)-(\d*)$/);

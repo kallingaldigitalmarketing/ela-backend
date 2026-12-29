@@ -1,7 +1,7 @@
 import "server-only";
 import { after } from "next/server";
 import type { Prisma, WaCampaign } from "@prisma/client";
-import { prisma } from "./db";
+import { prisma, table } from "./db";
 import { sendWhatsApp, whatsappConfigured, type GraphResult } from "./whatsapp";
 import { explainWhatsAppError } from "./order-notify";
 import { buildComponents, previewText, renderPreview, templateVariables, type TemplateLike } from "./wa-template-utils";
@@ -159,9 +159,9 @@ const codeOf = (r: GraphResult) => (r.data as { error?: { code?: number } } | nu
 
 async function claim(campaignId: string, n: number) {
   return prisma.$queryRaw<{ id: string; phone: string; name: string | null; data: Prisma.JsonValue | null }[]>`
-    UPDATE "WaCampaignRecipient" SET "status" = 'SENDING', "updatedAt" = now()
+    UPDATE ${table("WaCampaignRecipient")} SET "status" = 'SENDING', "updatedAt" = now()
     WHERE "id" IN (
-      SELECT "id" FROM "WaCampaignRecipient"
+      SELECT "id" FROM ${table("WaCampaignRecipient")}
       WHERE "campaignId" = ${campaignId} AND "status" = 'PENDING'
       ORDER BY "createdAt", "id" LIMIT ${n}::int
       FOR UPDATE SKIP LOCKED

@@ -1,10 +1,12 @@
 import "server-only";
 import Razorpay from "razorpay";
 import crypto from "node:crypto";
+import { isTest } from "./test-token";
 
 let client: Razorpay | null = null;
 
 export function razorpay(): Razorpay {
+  if (isTest()) throw new Error("Razorpay is not used in Test Mode.");
   const key_id = process.env.RAZORPAY_KEY_ID;
   const key_secret = process.env.RAZORPAY_KEY_SECRET;
   if (!key_id || !key_secret) {

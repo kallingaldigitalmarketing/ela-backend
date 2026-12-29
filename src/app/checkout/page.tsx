@@ -216,6 +216,14 @@ export default function CheckoutPage() {
         toast.success("Order placed! Pay cash on delivery.");
         return;
       }
+      // Test Mode: paid already, without a gateway.
+      if (data.paymentMethod === "test") {
+        setPlaced({ id: data.order.id, total: data.order.total, method: data.order.paymentMethod === "cod" ? "cod" : "online", balanceDue: data.codBalanceDue });
+        playOrderConfirmation(data.order.id, store.soundUrl);
+        clear();
+        toast.success("Test payment done. No money was taken.");
+        return;
+      }
       // "cod_confirm" falls through to the gateway for the confirmation amount only.
       const codConfirm = data.paymentMethod === "cod_confirm";
 

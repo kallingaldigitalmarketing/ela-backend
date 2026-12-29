@@ -3209,6 +3209,131 @@ async function main() {
   const anonAudit = await new Client().fetch("/api/admin/audit");
   ok(anonAudit.status === 403, "audit viewer is admin-only → 403 for anon");
 
+  // ---------- Test Mode ----------
+  section("Test Mode: a separate copy that vanishes");
+  {
+    /** Like a browser: keeps every cookie. */
+    class Browser extends Client {
+      jar = new Map<string, string>();
+      async fetch(pathname: string, opts: RequestInit = {}) {
+        const headers = new Headers(opts.headers);
+        headers.set("cookie", [...this.jar].map(([k, v]) => `${k}=${v}`).join("; "));
+        if (opts.body) headers.set("content-type", "application/json");
+        const res = await fetch(BASE + pathname, { ...opts, headers, redirect: "manual" });
+        for (const sc of res.headers.getSetCookie()) {
+          const [k, v] = sc.split(";")[0].split("=");
+          if (v) this.jar.set(k, v);
+          else this.jar.delete(k);
+        }
+        return res;
+      }
+    }
+    const live = new PrismaClient();
+    const send = async (c: Client, url: string, method: string, body?: unknown) => {
+      const r = await c.fetch(url, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
+      return { status: r.status, d: await r.json().catch(() => ({})) };
+    };
+    const schemas = async () => (await live.$queryRaw<{ n: string }[]>`SELECT nspname::text AS n FROM pg_namespace WHERE nspname LIKE 'ela\\_test\\_%'`).map((r) => r.n);
+    /** A fingerprint of every real row (the audit log aside, which records the switch itself). */
+    const fingerprint = async () => {
+      const tables = await live.$queryRaw<{ t: string }[]>`SELECT tablename::text AS t FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN ('AuditLog', '_prisma_migrations') ORDER BY 1`;
+      const out: string[] = [];
+      for (const { t } of tables) out.push(t + ":" + (await live.$queryRawUnsafe<{ h: string | null }[]>(`SELECT md5(string_agg(x::text, '|' ORDER BY x::text)) AS h FROM "public"."${t}" x`))[0].h);
+      return out;
+    };
+    const outside = () => [wa.calls.length, rzpOrders.size, cf.orders.size].join();
+
+    for (const [who, name] of [[kitchen, "kitchen staff"], [customer, "a customer"], [new Client(), "a visitor"]] as const)
+      ok((await send(who, "/api/test-mode", "POST", { action: "start" })).status === 403 && (await send(who, "/api/test-mode", "DELETE")).status === 403, `${name} can't use Test Mode → 403`);
+    ok((await schemas()).length === 0, "and no copy was made");
+
+    const b = new Browser();
+    await b.fetch("/api/auth/staff/login", { method: "POST", body: JSON.stringify({ username: ADMIN_USER, password: ADMIN_PASS }) });
+    const liveCookie = b.jar.get("ela_session")!;
+    await admin.fetch("/api/admin/settings", { method: "PATCH", body: JSON.stringify({ codEnabled: true, codConfirmType: "NONE", codConfirmValue: 0 }) });
+    await admin.fetch(`/api/menu/${testItem.id}`, { method: "PATCH", body: JSON.stringify({ stock: 50 }) });
+    await sleep(1500);
+    const [before, out0] = [await fingerprint(), outside()];
+
+    const started = await Promise.all([send(b, "/api/test-mode", "POST", { action: "start" }), send(admin, "/api/test-mode", "GET")]);
+    ok(started[0].status === 200 && (await schemas()).length === 1, "an administrator turns it on");
+    const me = async () => (await send(b, "/api/auth/me", "GET")).d as { user: { role: string } | null; test: boolean; testEnded?: boolean };
+    ok((await me()).test && (await me()).user?.role === "admin" && (await send(admin, "/api/auth/me", "GET")).d.test === false, "only in that browser");
+    ok((await b.fetch("/admin")).status === 200, "the admin pages open in it");
+    ok((await send(b, "/api/orders", "GET")).d.orders.length === 0 && (await send(b, "/api/admin/crm", "GET")).d.customers.length === 0, "it starts with no orders or customers");
+    const menuNames = async (c: Client) => ((await send(c, "/api/menu", "GET")).d.items as { name: string }[]).map((m) => m.name).sort().join();
+    ok((await menuNames(b)) === (await menuNames(new Client())), "with the same menu");
+
+    const testOnly = new Browser();
+    testOnly.jar.set("ela_session", b.jar.get("ela_session")!);
+    ok((await send(testOnly, "/api/orders", "GET")).status === 401 && (await testOnly.fetch("/admin")).status === 307, "its login does not work on the real records");
+    const mixed = new Browser();
+    mixed.jar.set("ela_session", liveCookie).set("ela_test", b.jar.get("ela_test")!);
+    ok((await send(mixed, "/api/orders", "GET")).status === 401, "nor a real login on the test copy");
+    const forged = new Browser();
+    forged.jar.set("ela_session", liveCookie).set("ela_test", b.jar.get("ela_test")!.slice(0, -3) + "abc");
+    ok((await send(forged, "/api/auth/me", "GET")).d.test === false, "a changed test cookie is ignored");
+
+    await send(b, "/api/menu", "POST", { name: "Practice Dish", description: "Only a test", price: 100, category: "Meals", stock: 5 });
+    ok((await menuNames(b)).includes("Practice Dish") && !(await menuNames(new Client())).includes("Practice Dish"), "a dish added in it is not on the real menu");
+
+    await send(b, "/api/test-mode", "POST", { action: "customer" });
+    ok((await me()).user?.role === "customer", "the admin can order as a customer");
+    const buy = (paymentMethod: string) => send(b, "/api/orders", "POST", { items: [{ id: testItem.id, qty: 2 }], name: "Pretend Person", phone: "+91" + phone, deliveryLocationId: locationId, ...sched, paymentMethod });
+    const [cod, online] = [await buy("cod"), await buy("online")];
+    ok(cod.status === 200 && cod.d.order?.invoiceNo === "TEST-00001", `a cash order works, marked TEST (${cod.d.order?.invoiceNo ?? cod.d.error})`);
+    ok(online.d.paymentMethod === "test" && online.d.order?.paymentStatus === "PAID" && online.d.order?.invoiceNo === "TEST-00002", "an online order is paid at once, without a gateway");
+    const otp = await send(b, "/api/auth/otp/request", "POST", { phone: "9812345670", mode: "signup" });
+    ok(/^\d{6}$/.test(otp.d.testCode ?? "") && (await send(b, "/api/auth/otp/verify", "POST", { phone: "9812345670", code: otp.d.testCode, name: "New Tester" })).status === 200, "signing up shows the code instead of sending it");
+    const codLive = await send(new Client(), "/api/auth/otp/request", "POST", { phone: "9812345671", mode: "signup" });
+    ok(codLive.d.testCode === undefined, "a real sign up never shows it");
+    await live.otpCode.deleteMany({ where: { phone: { endsWith: "9812345671" } } });
+    const planId = (await live.subscriptionPlan.findFirst({ where: { active: true, kind: "DISCOUNT" } }))?.id;
+    const sub = await send(b, "/api/subscriptions", "POST", { planId });
+    ok(sub.status === 200 && sub.d.subscription?.status === "ACTIVE", `a membership starts without AutoPay (${sub.d.error ?? "ok"})`);
+
+    await send(b, "/api/test-mode", "POST", { action: "admin" });
+    const moved = await send(b, `/api/orders/${cod.d.order.id}/status`, "PATCH", { status: "PREPARING" });
+    ok(moved.status === 200, `the order moves along in the kitchen (${moved.d.error ?? "ok"})`);
+    await sleep(800);
+    const tdb = new PrismaClient({ datasourceUrl: `${process.env.DATABASE_URL}?schema=${(await schemas())[0]}` });
+    ok((await tdb.orderNotification.count()) > 0, "its updates are recorded in the copy");
+    const refund = await send(b, `/api/admin/orders/${online.d.order.id}/refund`, "POST", { manual: false, note: "practice" });
+    ok(refund.status === 200 && (await tdb.order.findUnique({ where: { id: online.d.order.id } }))?.paymentStatus === "REFUNDED", `a refund is pretend too (${refund.d.error ?? "ok"})`);
+    ok((await send(b, `/api/orders/${online.d.order.id}`, "DELETE", { reason: "practice", restock: true })).status === 200, "a test order can be deleted");
+    await send(b, "/api/admin/crm/activity", "POST", { phone: "9812345670", kind: "NOTE", body: "Practice note" });
+    ok((await tdb.auditLog.count()) > 0, "its audit trail stays in the copy");
+    await tdb.$disconnect();
+
+    const [during, out1] = [await fingerprint(), outside()];
+    ok(during.join() === before.join(), `no real record changed${during.join() === before.join() ? "" : ": " + during.filter((x, i) => x !== before[i]).map((x) => x.split(":")[0]).join(", ")}`);
+    ok(out0.split(",").slice(1).join() === out1.split(",").slice(1).join() && !wa.calls.slice(Number(out0.split(",")[0])).some((c) => !c.body?.to?.endsWith("9812345671")), "no message was sent and no gateway was called");
+
+    const b2 = new Browser();
+    await b2.fetch("/api/auth/staff/login", { method: "POST", body: JSON.stringify({ username: ADMIN_USER, password: ADMIN_PASS }) });
+    const seen = (await send(b2, "/api/test-mode", "GET")).d;
+    ok(seen.on === true && seen.here === false, "another browser stays on the real records and can see it is on");
+    await send(b2, "/api/test-mode", "POST", { action: "start" });
+    ok((await schemas()).length === 1 && (await send(b2, "/api/orders", "GET")).d.orders.length === 1, "opening it there joins the same copy");
+
+    await send(b, "/api/test-mode", "POST", { action: "customer" });
+    ok((await send(b, "/api/test-mode", "DELETE")).status === 200 && (await schemas()).length === 0, "turning it off deletes the whole copy");
+    ok(!b.jar.has("ela_test") && (await me()).user?.role === "admin" && !(await me()).test, "and brings the admin back to the real records");
+    ok((await send(b, "/api/orders", "GET")).d.orders.some((o: { invoiceNo: string | null }) => o.invoiceNo?.startsWith("ELA-")) && !(await menuNames(b)).includes("Practice Dish"), "with the real orders and menu");
+    ok((await send(b2, "/api/menu", "POST", { name: "Late Dish", price: 10, category: "Meals" })).status >= 400, "a browser left behind can't write anything");
+    const back = (await send(b2, "/api/auth/me", "GET")).d;
+    ok(back.testEnded === true && !b2.jar.has("ela_test") && (await send(b2, "/api/auth/me", "GET")).d.user?.role === "admin", "and is brought back too");
+    ok((await fingerprint()).join() === before.join(), "every real record is exactly as it was");
+    ok((await live.auditLog.count({ where: { action: { in: ["testmode.on", "testmode.off"] } } })) === 2, "the real audit log records the switch");
+
+    await send(b, "/api/test-mode", "POST", { action: "start" });
+    ok((await send(b, "/api/orders", "GET")).d.orders.length === 0 && !(await menuNames(b)).includes("Practice Dish"), "turned on again, it starts fresh");
+    await b.fetch("/api/auth/logout", { method: "POST" });
+    ok(b.jar.size === 0, "logging out leaves Test Mode");
+    ok((await send(admin, "/api/test-mode", "DELETE")).status === 200 && (await schemas()).length === 0, "and an admin elsewhere can delete the test records");
+    await live.$disconnect();
+  }
+
   // ---------- Clear records ----------
   section("Clear Records before going live");
   {

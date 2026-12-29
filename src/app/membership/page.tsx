@@ -190,6 +190,12 @@ export default function MembershipPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not start the membership");
 
+      if (data.gateway === "test") {
+        toast.success("Test membership started. No money was taken.");
+        window.location.reload();
+        return;
+      }
+
       if (data.gateway === "cashfree") {
         // Cashfree takes over the page and brings the customer back to /membership.
         opened = true;

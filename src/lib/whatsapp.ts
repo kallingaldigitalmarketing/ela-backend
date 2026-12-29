@@ -1,5 +1,7 @@
 import "server-only";
 import fs from "node:fs";
+import crypto from "node:crypto";
+import { isTest } from "./test-token";
 
 // Graph API v21.0 stops working on 21 Jan 2027, so the default is a current
 // version. WHATSAPP_API_VERSION picks another; WHATSAPP_API_BASE (tests) points
@@ -30,6 +32,8 @@ export function whatsappConfigured(): boolean {
 }
 
 async function request(method: "GET" | "POST", url: string, payload?: Record<string, unknown>): Promise<GraphResult> {
+  // Test Mode never messages anyone: the send is recorded as if it had gone out.
+  if (isTest() && method === "POST") return { ok: true, status: 200, data: { test: true }, messageId: `test.${crypto.randomUUID()}` };
   const { token } = config();
   try {
     const res = await fetch(url, {

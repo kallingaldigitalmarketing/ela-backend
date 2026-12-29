@@ -2,7 +2,8 @@ import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
-import { activeGateway, startOnlinePayment } from "@/lib/payments";
+import { activeGateway, payInTest, startOnlinePayment } from "@/lib/payments";
+import { isTest } from "@/lib/test-token";
 import { effectivePrice } from "@/lib/pricing";
 import { orderTotals } from "@/lib/order-pricing";
 import { finalizeOrder, OutOfStockError } from "@/lib/fulfillment";
@@ -246,6 +247,11 @@ export async function POST(req: Request) {
 
   // Online payment — full total, or just the COD confirmation slice.
   try {
+    if (isTest()) {
+      const r = await payInTest(created, gateway!, actorFrom(s), req);
+      if (!r.ok) throw new Error(r.reason);
+      return NextResponse.json({ order: r.order, paymentMethod: "test", codConfirmAmount, codBalanceDue });
+    }
     const start = await startOnlinePayment(created, gateway!, new URL(req.url).origin);
     return NextResponse.json({
       order: created,

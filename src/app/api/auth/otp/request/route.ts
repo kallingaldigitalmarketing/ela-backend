@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { normalizePhone } from "@/lib/utils";
 import { generateOtp, hashOtp, OTP_TTL_MS } from "@/lib/otp";
 import { sendOtp } from "@/lib/whatsapp";
+import { isTest } from "@/lib/test-token";
 import { audit } from "@/lib/audit";
 
 export async function POST(req: Request) {
@@ -46,6 +47,9 @@ export async function POST(req: Request) {
       expiresAt: new Date(Date.now() + OTP_TTL_MS),
     },
   });
+
+  // Test Mode sends nothing: the code is shown on the login page instead.
+  if (isTest()) return NextResponse.json({ ok: true, via: "test", testCode: code, registered: Boolean(existing) });
 
   const result = await sendOtp(phone, code);
   if (!result.ok) {

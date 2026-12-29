@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
+import { TEST_COOKIE, TEST_MAX_AGE, testToken } from "./test-token";
 
 export type Role = "customer" | "kitchen" | "admin";
 
@@ -23,16 +24,17 @@ function secret() {
   return new TextEncoder().encode(s);
 }
 
-export async function signSession(user: SessionUser): Promise<string> {
-  return new SignJWT({ ...user })
+/** `test`: the test run a login belongs to. It is only good for that run, and a real login never works in Test Mode. */
+export async function signSession(user: SessionUser, test: string | null = testToken()?.run ?? null): Promise<string> {
+  return new SignJWT({ ...user, ...(test ? { test } : {}) })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime(`${MAX_AGE}s`)
+    .setExpirationTime(`${test ? TEST_MAX_AGE : MAX_AGE}s`)
     .sign(secret());
 }
 
-export async function setSessionCookie(user: SessionUser) {
-  const token = await signSession(user);
+export async function setSessionCookie(user: SessionUser, test?: string | null) {
+  const token = await signSession(user, test);
   const jar = await cookies();
   jar.set(COOKIE, token, {
     httpOnly: true,
@@ -48,12 +50,18 @@ export async function clearSessionCookie() {
   jar.set(COOKIE, "", { httpOnly: true, path: "/", maxAge: 0 });
 }
 
+/** Signing out also takes this browser out of Test Mode. */
+export async function clearTestCookie() {
+  (await cookies()).set(TEST_COOKIE, "", { httpOnly: true, path: "/", maxAge: 0 });
+}
+
 export async function getSession(): Promise<SessionUser | null> {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret());
+    if ((payload.test ?? null) !== (testToken()?.run ?? null)) return null;
     return {
       sub: String(payload.sub),
       role: payload.role as Role,

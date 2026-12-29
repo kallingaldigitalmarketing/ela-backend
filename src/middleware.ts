@@ -11,6 +11,8 @@ async function getRole(req: NextRequest): Promise<Role | null> {
   if (!token || !secret) return null;
   try {
     const { payload } = await jwtVerify(token, new TextEncoder().encode(secret));
+    // A Test Mode login is worthless without the test cookie (and the other way round).
+    if (Boolean(payload.test) !== Boolean(req.cookies.get("ela_test")?.value)) return null;
     return (payload.role as Role) ?? null;
   } catch {
     return null;
