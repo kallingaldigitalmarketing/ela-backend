@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { activeGateway, AlreadyPaidError, onlineAmountDue, paymentBlocker, reconcilePayment, startOnlinePayment, validPayToken } from "@/lib/payments";
+import { limit } from "@/lib/security";
 
 export const runtime = "nodejs";
 
@@ -18,6 +19,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success || !validPayToken(id, parsed.data.k)) return NextResponse.json({ error: "This payment link isn't valid." }, { status: 403 });
 
+  const blocked = await limit({ name: "pay", id, max: 20, seconds: 600 });
+  if (blocked) return blocked;
   const order = await prisma.order.findUnique({ where: { id } });
   if (!order) return NextResponse.json({ error: "Order not found." }, { status: 404 });
   if (order.paymentStatus === "PAID" || order.paymentStatus === "PARTIAL" || order.paymentStatus === "REFUNDED") {

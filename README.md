@@ -167,7 +167,7 @@ npm run dev            # http://localhost:3000
 - **Customer:** add meals → cart → checkout → log in (the **OTP prints in the terminal**)
   → pay with Razorpay test card `4111 1111 1111 1111` (any future expiry/CVV) or UPI
   `success@razorpay`, or choose Cash on Delivery → view your invoice under **My Orders**.
-- **Admin:** `/staff/login` → `admin` / `Ela@Admin2026` → Orders, Analytics, Menu
+- **Admin:** `/staff/login` → the `ADMIN_USERNAME` / `ADMIN_PASSWORD` from your `.env` → Orders, Analytics, Menu
   (set discounts/stock, toggle store), Kitchen Staff.
 - **Kitchen:** create a staff account in admin, then log in at `/staff/login`.
 
@@ -239,6 +239,36 @@ messaged; to tell them, set the status to *Cancelled* instead. The full order st
 
 Headings, buttons, labels, table headings and badges are in Title Case (rule in
 `src/app/globals.css`); sentences keep normal casing.
+
+## Security
+
+- **Passwords:** bcrypt (cost 12), at least 10 characters. Admins change their own under
+  **Staff → My Password** and set a new one for a cook with the key button; both sign the
+  account out everywhere. Customers have no password: they use a WhatsApp code that lasts 5 minutes.
+- **Sessions:** a signed cookie (HttpOnly, Secure, SameSite=Lax), a week for staff and 30 days
+  for customers. Every request re-checks the account (`getSession` in `src/lib/auth.ts`), so a
+  removed account, a changed password or signing out ends the session at once.
+- **Limits** (`src/lib/security.ts`, counted in the `RateLimit` table): 5 password tries per
+  account and place in 15 minutes, 40 an hour from everywhere; 5 tries per WhatsApp code; and
+  caps on codes, orders, uploads, complaints, coupons, reviews and payment links. The middleware
+  also stops more than 600 API requests a minute from one address (per server). The site is behind
+  Cloudflare, so the visitor's address comes from its header (`src/lib/client-ip.ts`).
+- **Alerts:** blocked sign-ins, code guessing and an admin on a new device go to the audit log,
+  the dashboard (**Sign-In Alerts**) and the `ADMIN_NOTIFY_PHONE` WhatsApp. WhatsApp only delivers
+  plain messages to a number that wrote to the shop in the last 24 hours.
+- **Other websites:** changes sent from another site are refused (Origin check in
+  `src/middleware.ts`) and no CORS access is given. Security headers are in `next.config.ts`; a new
+  outside script, frame or API must be added to the CSP there.
+- **Files:** size, type and real contents are checked. Complaint photos open only for staff and
+  the customer they belong to.
+- **Secrets:** server-side environment variables only. Never give a secret a `NEXT_PUBLIC_` name.
+  The seed needs `ADMIN_PASSWORD`; there is no default.
+
+`npm run test:security` attacks a running local copy (it refuses any other address). Start the app
+on a migrated and seeded throwaway database with `OTP_DEV_MODE=true`, `OTP_LOG_FILE`, `CRON_SECRET`
+and `RAZORPAY_WEBHOOK_SECRET` set, then run it with the same variables and `E2E_BASE`.
+
+---
 
 ## Deploy to Vercel
 

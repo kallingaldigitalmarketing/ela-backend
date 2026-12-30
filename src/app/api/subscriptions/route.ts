@@ -9,7 +9,8 @@ import { audit, actorFrom } from "@/lib/audit";
 import { addDays, istDateKey, toDbDate } from "@/lib/delivery";
 import { activeGateway } from "@/lib/payments";
 import { newCashfreeSubscriptionId, startCashfreeMembership, syncCashfreeMembership } from "@/lib/cashfree-memberships";
-import type { Prisma } from "@prisma/client";
+import { limit } from "@/lib/security";
+import { Prisma, SubscriptionStatus } from "@prisma/client";
 
 export const runtime = "nodejs";
 
@@ -35,7 +36,7 @@ export async function GET(req: Request) {
   }
 
   const where: Prisma.SubscriptionWhereInput = s.role === "customer" ? { customerId: s.sub } : {};
-  if (s.role !== "customer" && status) where.status = status as Prisma.SubscriptionWhereInput["status"];
+  if (s.role !== "customer" && status in SubscriptionStatus) where.status = status as SubscriptionStatus;
 
   const subscriptions = await prisma.subscription.findMany({
     where,
@@ -98,6 +99,9 @@ export async function POST(req: Request) {
 
   const customer = await prisma.customer.findUnique({ where: { id: s.sub } });
   if (!customer) return NextResponse.json({ error: "Customer not found" }, { status: 404 });
+
+  const blocked = await limit({ name: "subscribe", id: s.sub, max: 10, seconds: 3600 });
+  if (blocked) return blocked;
 
   const gateway = await activeGateway();
   if (!gateway) return NextResponse.json({ error: "Online payment isn't available right now. Please try again later." }, { status: 503 });
@@ -207,6 +211,6 @@ export async function POST(req: Request) {
     const msg = String((e as { error?: { description?: string } })?.error?.description || e);
     // eslint-disable-next-line no-console
     console.error("[Razorpay] subscription create failed:", msg);
-    return NextResponse.json({ error: `Could not start the membership: ${msg}` }, { status: 502 });
+    return NextResponse.json({ error: "Could not start the membership. Please try again." }, { status: 502 });
   }
 }

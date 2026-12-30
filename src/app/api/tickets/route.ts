@@ -4,7 +4,9 @@ import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { audit, actorFrom } from "@/lib/audit";
 import { notifyTicket } from "@/lib/notify";
-import type { Prisma } from "@prisma/client";
+import { limit } from "@/lib/security";
+import { mayAttach } from "@/lib/ticket-files";
+import { Prisma, TicketStatus } from "@prisma/client";
 
 const TICKET_CATEGORIES = [
   "Order Issue",
@@ -31,7 +33,7 @@ export async function GET(req: Request) {
   if (s.role === "customer") {
     where = { customerId: s.sub };
   } else {
-    if (status) where.status = status as Prisma.TicketWhereInput["status"];
+    if (status in TicketStatus) where.status = status as TicketStatus;
     if (category) where.category = category;
     if (q) {
       where.OR = [
@@ -76,6 +78,10 @@ export async function POST(req: Request) {
 
   const parsed = createSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Please fill in the subject and description." }, { status: 400 });
+
+  if (!(await mayAttach(s, parsed.data.attachments))) return NextResponse.json({ error: "Please attach your files again." }, { status: 400 });
+  const blocked = await limit({ name: "ticket", id: s.sub, max: 10, seconds: 3600 });
+  if (blocked) return blocked;
 
   const customer = await prisma.customer.findUnique({ where: { id: s.sub } });
   if (!customer) return NextResponse.json({ error: "Customer not found" }, { status: 404 });

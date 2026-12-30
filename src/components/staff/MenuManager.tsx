@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
+import { elsewhere } from "@/lib/elsewhere";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Eye, EyeOff, X, Save, Loader2, Upload, Image as ImageIcon } from "lucide-react";
 import { inr } from "@/lib/utils";
@@ -153,7 +154,7 @@ export function MenuManager() {
             return (
               <div key={m.id} className={`rounded-2xl border bg-card overflow-hidden ${m.available ? "border-border" : "border-dashed border-border opacity-70"}`}>
                 <div className="relative aspect-[16/10] bg-muted overflow-hidden">
-                  <Image src={m.imageUrl || "/menu/traditional.jpg"} alt={m.name} fill sizes="(max-width:1280px) 50vw, 400px" className="object-cover" />
+                  <Image unoptimized={elsewhere(m.imageUrl)} src={m.imageUrl || "/menu/traditional.jpg"} alt={m.name} fill sizes="(max-width:1280px) 50vw, 400px" className="object-cover" />
                   {m.discountPercent > 0 && (
                     <span className="absolute top-2 left-2 rounded-full bg-gold px-2 py-0.5 text-[11px] font-semibold text-charcoal">{m.discountPercent}% OFF</span>
                   )}
@@ -296,7 +297,7 @@ function ImageField({ value, onChange }: { value: string; onChange: (v: string) 
       <div className="mt-1 flex items-center gap-3">
         <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-muted ring-1 ring-border">
           {value ? (
-            <Image src={value} alt="Dish" fill sizes="64px" className="object-cover" />
+            <Image unoptimized={elsewhere(value)} src={value} alt="Dish" fill sizes="64px" className="object-cover" />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-muted-foreground">
               <ImageIcon className="h-5 w-5" />

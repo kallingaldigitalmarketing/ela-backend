@@ -1,4 +1,5 @@
 import "server-only";
+import { HOSTED } from "./security";
 import type { ChatMode, ChatState, Prisma, WaConversation } from "@prisma/client";
 import { prisma } from "./db";
 import { audit } from "./audit";
@@ -175,7 +176,7 @@ async function deliver(conv: WaConversation, rec: OutboundRecord, outgoing: Outg
   let update: { status: string; waMessageId?: string | null; error?: string | null };
   if (!whatsappConfigured()) {
     // eslint-disable-next-line no-console
-    console.log(`\n💬  [Ela WA chat → ${conv.phone}]  ${rec.body}\n`);
+    if (!HOSTED) console.log(`\n💬  [Ela WA chat → ${conv.phone}]  ${rec.body}\n`);
     update = { status: "failed", error: "WhatsApp is not configured on this server." };
   } else {
     const r = await sendWhatsApp(conv.phone, outgoing);

@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import type { SessionUser } from "./auth";
+import { clientIp } from "./security";
 
 export type AuditActor = { type: string; id?: string; label?: string };
 
@@ -18,8 +19,8 @@ export function actorFrom(session: SessionUser | null | undefined): AuditActor {
 function clientMeta(req?: Request) {
   if (!req) return { ip: undefined as string | undefined, userAgent: undefined as string | undefined };
   const h = req.headers;
-  const ip = (h.get("x-forwarded-for") || "").split(",")[0].trim() || h.get("x-real-ip") || undefined;
-  const userAgent = h.get("user-agent") || undefined;
+  const ip = clientIp(req);
+  const userAgent = h.get("user-agent")?.slice(0, 300) || undefined;
   return { ip, userAgent };
 }
 

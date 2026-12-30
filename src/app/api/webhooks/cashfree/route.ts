@@ -4,6 +4,7 @@ import { audit } from "@/lib/audit";
 import { cashfreeConfigured, verifyCashfreeWebhook } from "@/lib/cashfree";
 import { applyRefundUpdate, orderIdFromCashfree, settleOrderPayment } from "@/lib/payments";
 import { noteDeletedOrderPayment } from "@/lib/order-delete";
+import { hit } from "@/lib/security";
 import { syncCashfreeMembership } from "@/lib/cashfree-memberships";
 
 export const runtime = "nodejs";
@@ -42,7 +43,9 @@ export async function POST(req: Request) {
   const cfSubscriptionId = subscriptionIdOf(raw);
   if (cfSubscriptionId) {
     const sub = await prisma.subscription.findUnique({ where: { cashfreeSubscriptionId: cfSubscriptionId }, select: { id: true } });
-    if (sub) {
+    // Without a valid signature it may only nudge us to look, and only now and then.
+    const look = verified || (await hit({ name: "cf-nudge", id: cfSubscriptionId, max: 10, seconds: 600 })).ok;
+    if (sub && look) {
       await syncCashfreeMembership(sub.id, { type: "system", label: "cashfree-webhook" }).catch((e) => {
         // eslint-disable-next-line no-console
         console.error("[Cashfree webhook] membership sync failed:", cfSubscriptionId, (e as Error).message);

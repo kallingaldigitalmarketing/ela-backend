@@ -1,4 +1,5 @@
 import "server-only";
+import { HOSTED } from "./security";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { inr, normalizePhone } from "./utils";
@@ -175,7 +176,7 @@ export async function deliverNotification(id: string) {
 
   if (!whatsappConfigured()) {
     // eslint-disable-next-line no-console
-    console.log(`\n💬  [Ela WA]  ${n.phone}  →  ${n.body}\n`);
+    if (!HOSTED) console.log(`\n💬  [Ela WA]  ${n.phone}  →  ${n.body}\n`);
     return prisma.orderNotification.update({
       where: { id },
       data: { status: "SKIPPED", attempts: { increment: 1 }, error: "WhatsApp is not configured on this server (WHATSAPP_PHONE_NUMBER_ID / WHATSAPP_TOKEN)." },

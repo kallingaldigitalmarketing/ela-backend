@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { elsewhere } from "@/lib/elsewhere";
 import { X, Minus, Plus, Trash2, ShoppingBag, ArrowRight, Tag } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { inr } from "@/lib/utils";
@@ -76,7 +77,7 @@ export function CartSheet() {
               {items.map((i) => (
                 <div key={i.id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3">
                   <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-muted">
-                    <Image src={i.imageUrl || "/menu/traditional.jpg"} alt={i.name} fill sizes="56px" className="object-cover" />
+                    <Image unoptimized={elsewhere(i.imageUrl)} src={i.imageUrl || "/menu/traditional.jpg"} alt={i.name} fill sizes="56px" className="object-cover" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="line-clamp-2 font-medium leading-snug text-foreground">{i.name}</div>

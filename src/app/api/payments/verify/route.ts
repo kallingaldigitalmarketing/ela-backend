@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { verifyPaymentSignature } from "@/lib/razorpay";
@@ -7,27 +8,18 @@ import { audit, actorFrom } from "@/lib/audit";
 
 export const runtime = "nodejs";
 
+const id = z.string().trim().min(1).max(200);
+const schema = z.object({ razorpay_order_id: id, razorpay_payment_id: id, razorpay_signature: id });
+
 export async function POST(req: Request) {
   const s = await getSession();
   if (!s || s.role !== "customer") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  let body: {
-    razorpay_order_id?: string;
-    razorpay_payment_id?: string;
-    razorpay_signature?: string;
-  };
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
-  }
-
-  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = body;
-  if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
-    return NextResponse.json({ error: "Missing payment fields" }, { status: 400 });
-  }
+  const parsed = schema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Missing payment fields" }, { status: 400 });
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = parsed.data;
 
   const valid = verifyPaymentSignature({
     orderId: razorpay_order_id,

@@ -33,6 +33,7 @@ export default function StaffLoginPage() {
       if (!res.ok) throw new Error(data.error || "Invalid credentials");
       await refresh();
       toast.success("Signed in");
+      if (data.weakPassword) toast.warning("This password is easy to guess. Change it now under Staff.", { duration: 15_000 });
       router.replace(data.user.role === "admin" ? "/admin" : "/kitchen");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Something went wrong");

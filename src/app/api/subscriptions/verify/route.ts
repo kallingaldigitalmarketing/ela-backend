@@ -10,9 +10,9 @@ import { notifyTicket } from "@/lib/notify";
 export const runtime = "nodejs";
 
 const schema = z.object({
-  razorpay_subscription_id: z.string().trim().min(1),
-  razorpay_payment_id: z.string().trim().min(1),
-  razorpay_signature: z.string().trim().min(1),
+  razorpay_subscription_id: z.string().trim().min(1).max(200),
+  razorpay_payment_id: z.string().trim().min(1).max(200),
+  razorpay_signature: z.string().trim().min(1).max(200),
 });
 
 // POST /api/subscriptions/verify — activate a membership after the customer
@@ -48,19 +48,18 @@ export async function POST(req: Request) {
   if (!sub) return NextResponse.json({ error: "Subscription not found" }, { status: 404 });
   if (sub.customerId !== s.sub) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
+  // One authorisation starts one membership, once. The same payment sent again, or
+  // sent after the membership was cancelled, changes nothing: renewals only ever
+  // come from Razorpay's own signed webhook.
   const now = new Date();
   const renews = addCycle(now, sub.plan.interval, sub.plan.intervalCount);
 
-  const updated = await prisma.subscription.update({
-    where: { id: sub.id },
-    data: {
-      status: "ACTIVE",
-      razorpayPaymentId: razorpay_payment_id,
-      startedAt: sub.startedAt ?? now,
-      currentEnd: renews,
-    },
-    include: { plan: true },
+  const started = await prisma.subscription.updateMany({
+    where: { id: sub.id, status: "CREATED" },
+    data: { status: "ACTIVE", razorpayPaymentId: razorpay_payment_id, startedAt: sub.startedAt ?? now, currentEnd: renews },
   });
+  const updated = await prisma.subscription.findUniqueOrThrow({ where: { id: sub.id }, include: { plan: true } });
+  if (started.count === 0) return NextResponse.json({ subscription: updated });
 
   // Record the first charge (idempotent on the payment id).
   await prisma.subscriptionCharge

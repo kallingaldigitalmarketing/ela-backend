@@ -1,25 +1,28 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { normalizePhone } from "@/lib/utils";
 import { generateOtp, hashOtp, OTP_TTL_MS } from "@/lib/otp";
 import { sendOtp } from "@/lib/whatsapp";
 import { isTest } from "@/lib/test-token";
 import { audit } from "@/lib/audit";
+import { clientIp, limit } from "@/lib/security";
+
+const schema = z.object({ phone: z.string().max(30), mode: z.enum(["login", "signup"]).default("login") });
 
 export async function POST(req: Request) {
-  let body: { phone?: string; mode?: string };
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
-  }
-
-  const phone = normalizePhone(body.phone || "");
-  if (!phone) {
+  const parsed = schema.safeParse(await req.json().catch(() => null));
+  const phone = parsed.success ? normalizePhone(parsed.data.phone) : null;
+  if (!parsed.success || !phone) {
     return NextResponse.json({ error: "Enter a valid phone number" }, { status: 400 });
   }
+  const { mode } = parsed.data;
 
-  const mode = body.mode === "signup" ? "signup" : "login";
+  // Every code costs a WhatsApp message, and the answers tell which numbers are
+  // registered, so one place can only ask so often. (Mobile networks share
+  // addresses between many people, hence the generous number.)
+  const blocked = await limit({ name: "otp-ip", id: clientIp(req), max: 40, seconds: 3600 });
+  if (blocked) return blocked;
   const existing = await prisma.customer.findUnique({ where: { phone } });
 
   // Login is only for already-registered numbers. New numbers must sign up first.
@@ -39,11 +42,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Please wait a moment before requesting another code." }, { status: 429 });
   }
 
+  const tooOften = await limit({ name: "otp-phone", id: phone, max: 6, seconds: 3600 }, { name: "otp-phone-day", id: phone, max: 15, seconds: 86_400 });
+  if (tooOften) return tooOften;
+
   const code = generateOtp();
   const otpRow = await prisma.otpCode.create({
     data: {
       phone,
-      codeHash: hashOtp(code),
+      codeHash: hashOtp(phone, code),
       expiresAt: new Date(Date.now() + OTP_TTL_MS),
     },
   });
@@ -66,14 +72,8 @@ export async function POST(req: Request) {
       metadata: { error: result.error ?? null },
       req,
     });
-    return NextResponse.json(
-      {
-        error: "Could not send the code. Please try again in a moment.",
-        // Surfaced for the admin audit log / support, not shown to customers.
-        detail: result.error ?? null,
-      },
-      { status: 502 },
-    );
+    // The reason is in the audit log for the shop, never in the answer.
+    return NextResponse.json({ error: "Could not send the code. Please try again in a moment." }, { status: 502 });
   }
 
   await audit({ actor: { type: "system", label: phone }, action: "auth.otp_requested", entityType: "auth", summary: `OTP sent to ${phone} (${result.via}, ${mode})`, req });

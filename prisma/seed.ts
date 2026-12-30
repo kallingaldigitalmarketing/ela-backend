@@ -110,12 +110,13 @@ const PLANS = [
 async function main() {
   // ---- Admin (hardcoded username/password from .env) ----
   const username = process.env.ADMIN_USERNAME || "admin";
-  const password = process.env.ADMIN_PASSWORD || "Ela@Admin2026";
-  const passwordHash = await bcrypt.hash(password, 10);
+  const password = process.env.ADMIN_PASSWORD;
+  if (!password || password.length < 10) throw new Error("Set ADMIN_PASSWORD (at least 10 characters) in .env before seeding.");
+  const passwordHash = await bcrypt.hash(password, 12);
 
   await prisma.staffUser.upsert({
     where: { username },
-    update: { passwordHash, role: StaffRole.ADMIN, active: true },
+    update: { passwordHash, sessionVersion: { increment: 1 }, role: StaffRole.ADMIN, active: true },
     create: { username, passwordHash, role: StaffRole.ADMIN, name: "Administrator" },
   });
   console.log(`✓ Admin ready → username: "${username}"`);
