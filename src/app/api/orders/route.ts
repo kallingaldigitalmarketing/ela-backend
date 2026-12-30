@@ -11,14 +11,16 @@ import { notifyOrderStatus, notifyNewOrderToAdmin } from "@/lib/notify";
 import { audit, actorFrom } from "@/lib/audit";
 import { evaluateCoupon } from "@/lib/coupon";
 import { getMembership } from "@/lib/membership";
+import { OrderStatus } from "@prisma/client";
+import { limit } from "@/lib/security";
 import { assertSlotAvailable, toDbDate } from "@/lib/delivery";
 
 export const runtime = "nodejs";
 
 const bodySchema = z.object({
-  items: z.array(z.object({ id: z.string(), qty: z.number().int().min(1).max(50) })).min(1),
+  items: z.array(z.object({ id: z.string().max(60), qty: z.number().int().min(1).max(50) })).min(1).max(60),
   name: z.string().trim().min(1).max(120),
-  phone: z.string().trim().min(6).max(20),
+  phone: z.string().trim().regex(/^[+\d\s()-]{6,20}$/),
   deliveryLocationId: z.string().trim().min(1),
   couponCode: z.string().trim().max(40).optional(),
   deliveryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
@@ -38,8 +40,8 @@ export async function GET(req: Request) {
   const where =
     s.role === "customer"
       ? { customerId: s.sub }
-      : status
-        ? { status: status as never }
+      : status && status in OrderStatus
+        ? { status: status as OrderStatus }
         : {};
 
   const staff = s.role !== "customer";
@@ -63,7 +65,8 @@ export async function GET(req: Request) {
     take: 200,
   });
 
-  return NextResponse.json({ orders });
+  // What staff wrote about a refund is for staff.
+  return NextResponse.json({ orders: staff ? orders : orders.map(({ refundNote: _note, refundId: _id, ...o }) => o) });
 }
 
 // POST /api/orders — customer places an order; creates a Razorpay order when paying online.
@@ -86,6 +89,8 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid order details" }, { status: 400 });
   }
+  const blocked = await limit({ name: "order", id: s.sub, max: 20, seconds: 3600 });
+  if (blocked) return blocked;
   const { items, name, phone, deliveryLocationId, couponCode, deliveryDate, deliverySlotId } = parsed.data;
   const paymentMethod = parsed.data.paymentMethod === "cod" ? "cod" : "online";
 
@@ -180,6 +185,15 @@ export async function POST(req: Request) {
     );
   }
 
+  // Take the coupon use first, in one step, so its limit holds when many order at once.
+  if (appliedCode) {
+    const taken = await prisma.coupon.updateMany({
+      where: { code: appliedCode, OR: [{ usageLimit: null }, { usedCount: { lt: prisma.coupon.fields.usageLimit } }] },
+      data: { usedCount: { increment: 1 } },
+    });
+    if (taken.count === 0) return NextResponse.json({ error: "This coupon has reached its usage limit" }, { status: 400 });
+  }
+
   const created = await prisma.order.create({
     data: {
       customerId: s.sub,
@@ -204,12 +218,10 @@ export async function POST(req: Request) {
       items: { create: lineItems },
     },
     include: { items: true },
+  }).catch(async (e) => {
+    if (appliedCode) await prisma.coupon.update({ where: { code: appliedCode }, data: { usedCount: { decrement: 1 } } }).catch(() => {});
+    throw e;
   });
-
-  // Count the redemption once the order exists.
-  if (appliedCode) {
-    await prisma.coupon.update({ where: { code: appliedCode }, data: { usedCount: { increment: 1 } } }).catch(() => {});
-  }
 
   await audit({
     actor: actorFrom(s),

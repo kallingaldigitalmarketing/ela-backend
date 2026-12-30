@@ -31,7 +31,7 @@ function readEnv(): Record<string, string> {
 const ENV = readEnv();
 const KEY_SECRET = ENV.RAZORPAY_KEY_SECRET || process.env.RAZORPAY_KEY_SECRET || "";
 const ADMIN_USER = ENV.ADMIN_USERNAME || "admin";
-const ADMIN_PASS = ENV.ADMIN_PASSWORD || "Ela@Admin2026";
+const ADMIN_PASS = ENV.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || "";
 
 // ---- tiny test harness ----
 let passed = 0;
@@ -467,10 +467,16 @@ function section(t: string) {
 }
 
 // ---- cookie-aware client ----
+let clients = 0;
 class Client {
   cookie = "";
+  /** Each test browser has its own address, as real visitors do, so limits per visitor don't add up across them. */
+  private ip = ++clients;
+  private sent = 0;
+  protected from = () => `10.${Math.floor(this.sent++ / 200) % 250}.${this.ip >> 8}.${this.ip & 255}`;
   async fetch(pathname: string, opts: RequestInit = {}) {
     const headers = new Headers(opts.headers);
+    headers.set("x-forwarded-for", this.from());
     if (this.cookie) headers.set("cookie", this.cookie);
     if (opts.body && !headers.has("content-type")) headers.set("content-type", "application/json");
     const res = await fetch(BASE + pathname, { ...opts, headers, redirect: "manual" });
@@ -486,6 +492,7 @@ class Client {
   /** Same as fetch() but never forces a content-type — required for FormData uploads. */
   async fetchRaw(pathname: string, opts: RequestInit = {}) {
     const headers = new Headers(opts.headers);
+    headers.set("x-forwarded-for", this.from());
     if (this.cookie) headers.set("cookie", this.cookie);
     return fetch(BASE + pathname, { ...opts, headers, redirect: "manual" });
   }
@@ -527,6 +534,9 @@ function sign(orderId: string, paymentId: string) {
 async function main() {
   console.log(`E2E against ${BASE}\n`);
   const waServer = await startFakeWhatsApp();
+  // One test customer does a month's work in a minute. The limits themselves are tested in scripts/security.ts.
+  const limits = new PrismaClient();
+  const forget = setInterval(() => void limits.rateLimit.deleteMany({ where: { NOT: { key: { startsWith: "alert" } } } }).catch(() => {}), 1000);
 
   // ---------- Public menu ----------
   section("Public menu");
@@ -579,7 +589,7 @@ async function main() {
 
   section("Admin creates kitchen staff");
   const kitchenUser = `kitchen_e2e_${Date.now().toString().slice(-6)}`;
-  const kitchenPass = "kitchen123";
+  const kitchenPass = "Copper-Pan-4821";
   const staffRes = await admin.fetch("/api/staff", {
     method: "POST",
     body: JSON.stringify({ username: kitchenUser, password: kitchenPass, name: "E2E Cook" }),
@@ -3217,6 +3227,7 @@ async function main() {
       jar = new Map<string, string>();
       async fetch(pathname: string, opts: RequestInit = {}) {
         const headers = new Headers(opts.headers);
+        headers.set("x-forwarded-for", this.from());
         headers.set("cookie", [...this.jar].map(([k, v]) => `${k}=${v}`).join("; "));
         if (opts.body) headers.set("content-type", "application/json");
         const res = await fetch(BASE + pathname, { ...opts, headers, redirect: "manual" });
@@ -3234,9 +3245,9 @@ async function main() {
       return { status: r.status, d: await r.json().catch(() => ({})) };
     };
     const schemas = async () => (await live.$queryRaw<{ n: string }[]>`SELECT nspname::text AS n FROM pg_namespace WHERE nspname LIKE 'ela\\_test\\_%'`).map((r) => r.n);
-    /** A fingerprint of every real row (the audit log aside, which records the switch itself). */
+    /** A fingerprint of every real row (but not the audit log, which records the switch itself, or the counters behind the limits). */
     const fingerprint = async () => {
-      const tables = await live.$queryRaw<{ t: string }[]>`SELECT tablename::text AS t FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN ('AuditLog', '_prisma_migrations') ORDER BY 1`;
+      const tables = await live.$queryRaw<{ t: string }[]>`SELECT tablename::text AS t FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN ('AuditLog', 'RateLimit', '_prisma_migrations') ORDER BY 1`;
       const out: string[] = [];
       for (const { t } of tables) out.push(t + ":" + (await live.$queryRawUnsafe<{ h: string | null }[]>(`SELECT md5(string_agg(x::text, '|' ORDER BY x::text)) AS h FROM "public"."${t}" x`))[0].h);
       return out;
@@ -3323,7 +3334,9 @@ async function main() {
     ok((await send(b2, "/api/menu", "POST", { name: "Late Dish", price: 10, category: "Meals" })).status >= 400, "a browser left behind can't write anything");
     const back = (await send(b2, "/api/auth/me", "GET")).d;
     ok(back.testEnded === true && !b2.jar.has("ela_test") && (await send(b2, "/api/auth/me", "GET")).d.user?.role === "admin", "and is brought back too");
-    ok((await fingerprint()).join() === before.join(), "every real record is exactly as it was");
+    const after = await fingerprint();
+    const changed = after.filter((x, i) => x !== before[i]).map((x) => x.split(":")[0]);
+    ok(!changed.length, `every real record is exactly as it was${changed.length ? " EXCEPT " + changed.join(", ") : ""}`);
     ok((await live.auditLog.count({ where: { action: { in: ["testmode.on", "testmode.off"] } } })) === 2, "the real audit log records the switch");
 
     await send(b, "/api/test-mode", "POST", { action: "start" });
@@ -3408,6 +3421,8 @@ async function main() {
   ok(del.status === 200, "test menu item deleted");
 
   waServer.close();
+  clearInterval(forget);
+  await limits.$disconnect();
 
   // ---------- summary ----------
   console.log(`\n${"=".repeat(48)}`);

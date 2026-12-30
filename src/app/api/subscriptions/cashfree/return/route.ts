@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hit } from "@/lib/security";
 import { syncCashfreeMembership } from "@/lib/cashfree-memberships";
 
 export const runtime = "nodejs";
@@ -15,6 +16,7 @@ async function handle(req: Request) {
   const id = url.searchParams.get("s") || "";
   let outcome = "pending";
   try {
+    if (!(await hit({ name: "cf-return", id, max: 20, seconds: 600 })).ok) return NextResponse.redirect(new URL("/membership?autopay=pending", url.origin), 303);
     const r = await syncCashfreeMembership(id, { type: "system", label: "cashfree-return" });
     if (r?.status === "ACTIVE") outcome = "active";
     else if (r && r.status !== "CREATED") outcome = "failed";

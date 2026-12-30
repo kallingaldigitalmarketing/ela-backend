@@ -27,10 +27,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const s = await getSession();
     if (!s) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    if (s.role === "customer") {
+    if (s.role === "customer" && asset.uploadedById !== s.sub) {
       const url = `/api/media/${id}`;
       const owns = await prisma.ticketMessage.findFirst({
-        where: { attachments: { has: url }, ticket: { customerId: s.sub } },
+        where: { internal: false, attachments: { has: url }, ticket: { customerId: s.sub } },
         select: { id: true },
       });
       if (!owns) return NextResponse.json({ error: "Forbidden" }, { status: 403 });

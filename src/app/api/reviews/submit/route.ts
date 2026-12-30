@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
+import { clientIp, limit } from "@/lib/security";
 
 const schema = z.object({
   authorName: z.string().trim().min(1).max(80),
-  location: z.string().max(80).optional(),
+  location: z.string().trim().max(80).optional(),
   rating: z.number().int().min(1).max(5).default(5),
   body: z.string().trim().min(4).max(600),
 });
@@ -14,6 +15,9 @@ const schema = z.object({
 export async function POST(req: Request) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Please fill in your name and review." }, { status: 400 });
+
+  const blocked = await limit({ name: "review", id: clientIp(req), max: 10, seconds: 3600 });
+  if (blocked) return blocked;
 
   const review = await prisma.review.create({
     data: {

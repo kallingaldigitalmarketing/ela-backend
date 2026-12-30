@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { imageUrl } from "@/lib/image-src";
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
@@ -32,7 +33,7 @@ const createSchema = z.object({
   category: z.string().max(60).optional().default("Meals"),
   tag: z.string().max(40).nullable().optional(),
   spice: z.number().int().min(0).max(3).optional().default(1),
-  imageUrl: z.string().max(600).nullable().optional(),
+  imageUrl: imageUrl.nullable().optional(),
   available: z.boolean().optional().default(true),
   stock: z.number().int().min(0).max(100000).nullable().optional(),
   servingInfo: z.string().trim().max(40).nullable().optional().transform((v) => (v === undefined ? undefined : v || null)),

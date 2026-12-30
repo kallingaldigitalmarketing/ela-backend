@@ -16,7 +16,8 @@
     "db:seed": "prisma db seed",
     "db:reset": "prisma migrate reset --force",
     "db:studio": "prisma studio",
-    "test:e2e": "node --import tsx scripts/e2e.ts"
+    "test:e2e": "node --import tsx scripts/e2e.ts",
+    "test:security": "node --import tsx scripts/security.ts"
   },
   "prisma": {
     "seed": "node --import tsx prisma/seed.ts"
@@ -31,7 +32,7 @@
     "jspdf": "4.2.1",
     "jsqr": "^1.4.0",
     "lucide-react": "0.577.0",
-    "next": "15.5.20",
+    "next": "15.5.31",
     "qrcode": "^1.5.4",
     "razorpay": "2.9.8",
     "react": "19.2.0",
@@ -49,7 +50,19 @@
     "@types/react-dom": "19.2.0",
     "prisma": "6.19.3",
     "tailwindcss": "4.3.3",
-    "tsx": "4.19.2",
+    "tsx": "4.23.18",
     "typescript": "5.8.3"
+  },
+  "overrides": {
+    "exceljs": {
+      "uuid": "^11.1.1",
+      "unzipper": "^0.12.5"
+    },
+    "next": {
+      "postcss": "^8.5.23"
+    },
+    "effect": "^3.22.1",
+    "deepmerge-ts": "^8.0.0",
+    "brace-expansion@1": "1.1.22"
   }
 }

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Image from "next/image";
+import { elsewhere } from "@/lib/elsewhere";
 import { Plus, Minus, Flame, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useCart } from "@/lib/cart";
@@ -94,6 +95,7 @@ export function MenuGrid({ items, accepting = true, deliveryTime = "45 min" }: {
                 >
                   <div className="relative w-28 shrink-0 self-stretch overflow-hidden min-h-32 sm:w-auto sm:min-h-0 sm:aspect-[4/3]">
                     <Image
+                      unoptimized={elsewhere(m.imageUrl)}
                       src={m.imageUrl || "/menu/traditional.jpg"}
                       alt={m.name}
                       fill

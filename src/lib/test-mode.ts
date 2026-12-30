@@ -71,8 +71,11 @@ async function dropRuns(): Promise<void> {
 
 const staffSession = async (db: PrismaClient, id: string) => {
   const s = await db.staffUser.findUnique({ where: { id } });
-  return s && s.active && s.role === "ADMIN" ? { sub: s.id, role: "admin" as const, username: s.username, name: s.name || undefined } : null;
+  return s && s.active && s.role === "ADMIN" ? { user: { sub: s.id, role: "admin" as const, username: s.username, name: s.name || undefined }, version: s.sessionVersion } : null;
 };
+
+/** The admin's session version inside the test copy, which a later password change doesn't reach. */
+const copiedVersion = async (run: string, id: string) => (await testClient(run).staffUser.findUnique({ where: { id }, select: { sessionVersion: true } }))?.sessionVersion ?? 0;
 
 async function log(adminId: string, action: string, summary: string) {
   const a = await livePrisma.staffUser.findUnique({ where: { id: adminId }, select: { username: true } });
@@ -86,7 +89,7 @@ export async function startTest(adminId: string) {
   const existing = await currentRun();
   const run = existing ?? (await createRun());
   (await cookies()).set(TEST_COOKIE, makeTestToken(run, adminId), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: TEST_MAX_AGE });
-  await setSessionCookie(admin, run);
+  await setSessionCookie(admin.user, { test: run, version: await copiedVersion(run, adminId) });
   if (!existing) await log(adminId, "testmode.on", "Turned Test Mode on");
   return true;
 }
@@ -99,12 +102,12 @@ export async function switchTestUser(as: "customer" | "admin") {
   if (as === "admin") {
     const admin = await staffSession(livePrisma, t.admin);
     if (!admin) return false;
-    await setSessionCookie(admin, t.run);
+    await setSessionCookie(admin.user, { test: t.run, version: await copiedVersion(t.run, t.admin) });
     return true;
   }
   const phone = "910000000001";
   const c = await db.customer.upsert({ where: { phone }, update: {}, create: { phone, name: "Test Customer" } });
-  await setSessionCookie({ sub: c.id, role: "customer", phone: c.phone, name: c.name || undefined }, t.run);
+  await setSessionCookie({ sub: c.id, role: "customer", phone: c.phone, name: c.name || undefined }, { test: t.run });
   return true;
 }
 
@@ -114,7 +117,7 @@ export async function leaveTest() {
   (await cookies()).set(TEST_COOKIE, "", { httpOnly: true, path: "/", maxAge: 0 });
   if (!t) return;
   const admin = await staffSession(livePrisma, t.admin);
-  if (admin) await setSessionCookie(admin, null);
+  if (admin) await setSessionCookie(admin.user, { test: null, version: admin.version });
   else await clearSessionCookie();
 }
 

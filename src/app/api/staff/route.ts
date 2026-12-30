@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { audit, actorFrom } from "@/lib/audit";
+import { hashPassword, newPassword } from "@/lib/password";
 
 // GET /api/staff — admin: list kitchen staff.
 export async function GET() {
@@ -20,7 +20,7 @@ export async function GET() {
 
 const createSchema = z.object({
   username: z.string().min(3).max(40).regex(/^[a-zA-Z0-9._-]+$/, "Letters, numbers, . _ - only"),
-  password: z.string().min(6).max(100),
+  password: newPassword,
   name: z.string().max(80).optional(),
 });
 
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
   }
 
   const staff = await prisma.staffUser.create({
-    data: { username, passwordHash: await bcrypt.hash(password, 10), name: name || null, role: "KITCHEN" },
+    data: { username, passwordHash: await hashPassword(password), name: name || null, role: "KITCHEN" },
     select: { id: true, username: true, name: true, active: true, createdAt: true },
   });
   await audit({ actor: actorFrom(s), action: "staff.created", entityType: "staffUser", entityId: staff.id, summary: `Created kitchen account "${staff.username}"`, metadata: { username: staff.username, name: staff.name }, req });

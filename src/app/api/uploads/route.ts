@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { audit, actorFrom } from "@/lib/audit";
+import { sniff } from "@/lib/file-type";
+import { limit } from "@/lib/security";
 
 export const runtime = "nodejs";
 
@@ -37,6 +39,9 @@ const AUDIO_TYPES = [
 export async function POST(req: Request) {
   const s = await getSession();
   if (!s) return NextResponse.json({ error: "Please log in to upload." }, { status: 401 });
+
+  const blocked = await limit({ name: "upload", id: s.sub, max: s.role === "customer" ? 20 : 300, seconds: 3600 });
+  if (blocked) return blocked;
 
   let form: FormData;
   try {
@@ -82,12 +87,18 @@ export async function POST(req: Request) {
     }
 
     const bytes = new Uint8Array(await file.arrayBuffer());
+    // The browser's label is only a claim: the contents must be that kind of file too.
+    const real = sniff(bytes);
+    if (real !== (kind === "sound" ? "audio" : file.type)) {
+      return NextResponse.json({ error: `"${file.name.slice(0, 80)}" isn't a valid ${kind === "sound" ? "audio" : file.type === "application/pdf" ? "PDF" : "image"} file.` }, { status: 415 });
+    }
     const asset = await prisma.mediaAsset.create({
       data: {
         filename: file.name.slice(0, 180) || "upload",
         mimeType: file.type,
         size: bytes.byteLength,
         kind,
+        uploadedById: s.sub,
         data: bytes,
       },
       select: { id: true, filename: true, mimeType: true, size: true },

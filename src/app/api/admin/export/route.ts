@@ -3,6 +3,7 @@ import ExcelJS from "exceljs";
 import { getSession } from "@/lib/auth";
 import { buildReport, REPORT_TYPES, type ReportType } from "@/lib/report-data";
 import { audit, actorFrom } from "@/lib/audit";
+import { plainCell } from "@/lib/csv";
 
 export const runtime = "nodejs";
 
@@ -39,7 +40,7 @@ export async function GET(req: Request) {
   if (format === "csv") {
     const headers = Object.keys(report.rows[0] ?? {});
     const esc = (v: unknown) => {
-      const t = v == null ? "" : String(v);
+      const t = v == null ? "" : typeof v === "string" ? plainCell(v) : String(v);
       return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
     };
     const csv = [headers.join(","), ...report.rows.map((r) => headers.map((h) => esc(r[h])).join(","))].join("\r\n");

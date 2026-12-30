@@ -97,7 +97,26 @@ model StaffUser {
   name         String?
   role         StaffRole @default(KITCHEN)
   active       Boolean   @default(true)
+  /// Goes up when the password changes, which signs the account out everywhere.
+  sessionVersion Int     @default(0)
   createdAt    DateTime  @default(now())
+}
+
+/// Counts attempts (sign-ins, codes, uploads…) so they can be limited. Keys are hashed.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
+/// Sessions that were signed out before they ran out.
+model RevokedSession {
+  id        String   @id
+  expiresAt DateTime
+
+  @@index([expiresAt])
 }
 
 /// Menu is managed by admin, shown to customers.
@@ -630,6 +649,8 @@ model MediaAsset {
   mimeType  String
   size      Int // bytes
   kind      String // menu | ticket
+  /// Who uploaded it (customer or staff id): only they may attach it to a complaint.
+  uploadedById String?
   data      Bytes
   createdAt DateTime @default(now())
 

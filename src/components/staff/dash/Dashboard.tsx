@@ -8,6 +8,7 @@ import type { DashboardData, DashRange } from "@/lib/dashboard";
 import { Notice, useApi } from "@/components/staff/accounting/ui";
 import { PillGlider, pillItem } from "@/components/staff/PillGlider";
 import { ChartCard, count, Donut, HUES, RankedBars, REST, TimeChart } from "@/components/staff/dash/charts";
+import { SignInAlerts } from "@/components/staff/dash/SignInAlerts";
 
 const RANGES: { key: DashRange; label: string; before: string }[] = [
   { key: "today", label: "Today", before: "yesterday by now" },
@@ -59,6 +60,8 @@ export function Dashboard() {
           </button>
         </div>
       </div>
+
+      <SignInAlerts />
 
       {error && (
         <div className="mt-4">

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
+import { elsewhere } from "@/lib/elsewhere";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Loader2, Save, Star, Gift, LayoutTemplate, Phone, ExternalLink, AlertTriangle } from "lucide-react";
@@ -210,7 +211,7 @@ function FeaturedCard({ data, busy, onSave }: { data: Data; busy: boolean; onSav
       {/* Preview, built from the same menu data the website uses. */}
       {(shown || fallback) && (
         <div className="relative h-48 overflow-hidden rounded-2xl ring-1 ring-gold/25">
-          <Image src={(shown ? shown.imageUrl : fallback?.imageUrl) || "/hero-sadya.jpg"} alt="" fill sizes="400px" className="object-cover" />
+          <Image unoptimized={elsewhere(shown ? shown.imageUrl : fallback?.imageUrl)} src={(shown ? shown.imageUrl : fallback?.imageUrl) || "/hero-sadya.jpg"} alt="" fill sizes="400px" className="object-cover" />
           <div className="absolute bottom-3 left-3 right-3 glass rounded-xl p-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">

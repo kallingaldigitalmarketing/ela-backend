@@ -4,6 +4,8 @@ import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { audit, actorFrom } from "@/lib/audit";
 import { notifyTicket } from "@/lib/notify";
+import { limit } from "@/lib/security";
+import { mayAttach } from "@/lib/ticket-files";
 
 const TICKET_STATUSES = ["OPEN", "IN_PROGRESS", "WAITING_CUSTOMER", "RESOLVED", "CLOSED"] as const;
 
@@ -44,6 +46,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (!isStaff && (status || internal || assignedToId !== undefined)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+
+  if (!(await mayAttach(s, attachments))) return NextResponse.json({ error: "Please attach your files again." }, { status: 400 });
+  const blocked = isStaff ? null : await limit({ name: "ticket-reply", id: s.sub, max: 30, seconds: 3600 });
+  if (blocked) return blocked;
 
   if (message) {
     await prisma.ticketMessage.create({

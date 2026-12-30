@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import { elsewhere } from "@/lib/elsewhere";
 import { ArrowRight, Utensils, Gift } from "lucide-react";
 import { FloatingLeaves } from "./LeafDecor";
 import { FeaturedAddButton } from "./FeaturedAddButton";
@@ -88,6 +89,7 @@ export function Hero({
           <div className="lg:col-span-6 relative animate-fade-up" style={{ animationDelay: "0.15s" }}>
             <div className="relative aspect-[4/5] w-full rounded-[2rem] overflow-hidden shadow-elegant ring-1 ring-gold/25">
               <Image
+                unoptimized={elsewhere(featured?.imageUrl)}
                 src={featured?.imageUrl || "/hero-sadya.jpg"}
                 alt={featured ? featured.name : "Traditional Kerala sadya served on a banana leaf"}
                 fill

@@ -40,6 +40,11 @@ export const prisma = new Proxy(livePrisma, {
 /** A table's full name for raw SQL, so it never depends on the connection's search path. */
 export function table(name: Prisma.ModelName): Prisma.Sql {
   const t = testToken();
-  const schema = t ? testSchema(t.run) : new URL(process.env.DATABASE_URL!).searchParams.get("schema") || "public";
+  return t ? Prisma.raw(`"${testSchema(t.run)}"."${name}"`) : liveTable(name);
+}
+
+/** The same, always for the real records. */
+export function liveTable(name: Prisma.ModelName): Prisma.Sql {
+  const schema = new URL(process.env.DATABASE_URL!).searchParams.get("schema") || "public";
   return Prisma.raw(`"${schema.replace(/"/g, "")}"."${name}"`);
 }

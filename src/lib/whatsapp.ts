@@ -1,6 +1,7 @@
 import "server-only";
 import fs from "node:fs";
 import crypto from "node:crypto";
+import { HOSTED } from "./security";
 import { isTest } from "./test-token";
 
 // Graph API v21.0 stops working on 21 Jan 2027, so the default is a current
@@ -21,7 +22,8 @@ function config() {
     token,
     phoneNumberId,
     businessAccountId: process.env.WHATSAPP_BUSINESS_ACCOUNT_ID,
-    devMode: process.env.OTP_DEV_MODE === "true",
+    // Never on the hosted site: codes would end up in its logs.
+    devMode: process.env.OTP_DEV_MODE === "true" && !HOSTED,
     configured: Boolean(token && phoneNumberId),
   };
 }
@@ -233,7 +235,7 @@ export async function sendOtp(phone: string, code: string): Promise<SendResult> 
   const template = process.env.WHATSAPP_TEMPLATE_NAME;
   const lang = process.env.WHATSAPP_TEMPLATE_LANG || "en";
 
-  if (devMode || !configured) {
+  if (!HOSTED && (devMode || !configured)) {
     // eslint-disable-next-line no-console
     console.log(`\n🔐  [Ela OTP]  ${phone}  →  ${code}   (expires in 5 min)\n`);
     if (devMode && process.env.OTP_LOG_FILE) {
@@ -243,7 +245,7 @@ export async function sendOtp(phone: string, code: string): Promise<SendResult> 
     }
   }
 
-  if (!configured) return { ok: true, via: "console" };
+  if (!configured) return HOSTED ? { ok: false, via: "console", error: "WhatsApp is not configured on this server." } : { ok: true, via: "console" };
 
   const bodyOnly = [{ type: "body", parameters: [{ type: "text", text: code }] }];
   const withButton = [
@@ -301,7 +303,7 @@ export async function sendOtp(phone: string, code: string): Promise<SendResult> 
 export async function sendWhatsAppText(phone: string, body: string): Promise<SendResult> {
   const { devMode, configured } = config();
 
-  if (devMode || !configured) {
+  if (!HOSTED && (devMode || !configured)) {
     // eslint-disable-next-line no-console
     console.log(`\n💬  [Ela WA]  ${phone}  →  ${body}\n`);
   }

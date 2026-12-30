@@ -25,7 +25,9 @@ export default function CustomerLoginPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    setNext(params.get("next") || "/");
+    // Only ever on to a page of this site, never to an address someone put in a link.
+    const to = new URL(params.get("next") || "/", window.location.origin);
+    if (to.origin === window.location.origin) setNext(to.pathname + to.search);
   }, []);
 
   useEffect(() => {
