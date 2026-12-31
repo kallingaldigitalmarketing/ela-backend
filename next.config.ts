@@ -10,12 +10,12 @@ const dev = process.env.NODE_ENV === "development";
  */
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} https://checkout.razorpay.com https://cdn.razorpay.com https://sdk.cashfree.com`,
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} https://checkout.razorpay.com https://cdn.razorpay.com https://sdk.cashfree.com https://static.cloudflareinsights.com`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
   "media-src 'self' data: blob:",
-  `connect-src 'self' data: blob: https://*.razorpay.com https://*.cashfree.com https://fonts.googleapis.com https://fonts.gstatic.com${dev ? " ws:" : ""}`,
+  `connect-src 'self' data: blob: https://*.razorpay.com https://*.cashfree.com https://fonts.googleapis.com https://fonts.gstatic.com https://cloudflareinsights.com${dev ? " ws:" : ""}`,
   "frame-src https://*.razorpay.com https://*.cashfree.com",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
